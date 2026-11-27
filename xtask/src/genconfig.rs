@@ -59,15 +59,19 @@ const PREAMBLE: &str = r#"# SPDX-FileCopyrightText: 2025 Alexandre Gomes Gaigala
 listen = "127.0.0.1:3000"
 captures = "captures.jsonl"
 ttl_seconds = 300
+# Transactions the state store keeps per client and resource, which bounds how
+# far back a stateful rule can look. Default: 10.
+# max_history = 10
 captures_seed = false
 # When true, captured request/response bodies are included in the captures JSONL
 # file as base64 strings. Bodies are still captured in memory for rules; this
 # option only affects serialization to the captures file.
 captures_include_body = false
-# Maximum body bytes the proxy will buffer per request or response.
-# Over-limit request bodies are rejected with 413; over-limit response bodies
-# abort the exchange with 502. The captured transaction is marked with
-# request_body_over_limit / response_body_over_limit. Default: 64 MiB.
+# The one body still buffered whole in memory: a WebSocket upgrade handshake's,
+# replayed upstream as a single buffer. An over-limit handshake is answered 413
+# and marked request_body_over_limit. Every other request and response body
+# streams through whatever its size; only the captured copy is bounded, by
+# captures_max_body_bytes below. Default: 64 MiB.
 # max_body_bytes = 67108864
 # Maximum body bytes captured into the transaction (for rules) and the captures
 # file. Bodies are forwarded in full; only the captured copy is bounded to this
@@ -79,6 +83,10 @@ captures_include_body = false
 # On shutdown (Ctrl-C), seconds to wait for in-flight handlers to drain before
 # exiting anyway. Default: 30.
 # shutdown_timeout_seconds = 30
+# Extra CA PEM files to trust for origin certificates on every outbound path
+# (HTTP/1.1, HTTP/2, WebSocket and HTTP/3), beside the platform trust store:
+# for origins behind a private CA. Default: none.
+# upstream_extra_ca_certs = ["/etc/lint-http/origin-ca.pem"]
 # Maximum protocol events per connection/session key for protocol-level rules
 # (e.g. WebSocket frame sequencing). Larger values let rules detect violations
 # across more frames but use more memory. Default: 200.
@@ -320,6 +328,36 @@ mod tests {
             .expect("keep_alive_header_valid registered");
         assert!(rule.config_example().contains("max_timeout_seconds"));
         assert!(render().contains(&format!("[rules.{}]\n{}", rule.id(), rule.config_example())));
+    }
+
+    /// Every field of `[general]` and `[tls]` is in the preamble, set or
+    /// commented out. The file is what an operator copies to start from, and
+    /// two fields were missing from it while the documentation listed them:
+    /// `max_history`, and `upstream_extra_ca_certs`, the one setting a private
+    /// origin needs.
+    #[test]
+    fn the_preamble_names_every_transport_field() {
+        let source = include_str!("../../lint-http/src/config.rs");
+        for strukt in ["pub struct GeneralConfig {", "pub struct TlsConfig {"] {
+            let body = source
+                .split(strukt)
+                .nth(1)
+                .and_then(|rest| rest.split("\n}").next())
+                .expect("the struct");
+            let fields: Vec<&str> = body
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("pub "))
+                .filter_map(|l| l.split(':').next())
+                .collect();
+            assert!(!fields.is_empty(), "{strukt}");
+            for field in fields {
+                let named = PREAMBLE.lines().any(|l| {
+                    let l = l.trim_start_matches("# ");
+                    l.starts_with(&format!("{field} ="))
+                });
+                assert!(named, "`{field}` is in {strukt} and not in the preamble");
+            }
+        }
     }
 
     /// Drift gate, the `config_example.toml` twin of `docs_match_generated`:
