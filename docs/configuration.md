@@ -176,7 +176,8 @@ suppress_headers = []             # request headers removed before forwarding
 ```
 
 - **enabled**: `true` intercepts HTTPS with certificates minted under the CA;
-  `false` tunnels HTTPS opaque, so only the `CONNECT` is seen. A file that omits
+  `false` tunnels HTTPS opaque, so only the `CONNECT` is seen (plaintext HTTP
+  a client sends through a tunnel is still read). A file that omits
   `[tls]` entirely behaves as `true`, like the built-in.
 - **ca_cert_path** and **ca_key_path**: generated on first use when the files
   do not exist, relative to the working directory. The key is written with

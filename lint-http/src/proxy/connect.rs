@@ -77,13 +77,110 @@ fn record_refused_handshake(shared: &Shared, connection_id: uuid::Uuid, error: &
     shared.protocol_event_pipeline().commit_observed(&event);
 }
 
+/// What a tunnel carries, judged from the first octets its client sent.
+///
+/// `CONNECT` asks for a tunnel and says nothing of what goes through it: RFC
+/// 9110 § 9.3.6 has the proxy relay octets both ways. Most clients open one to
+/// speak TLS, but not all: Node's `fetch` (undici's proxy agent) tunnels a
+/// plain `http://` request too, and this proxy used to start a TLS handshake
+/// on every tunnel, so a request it could have read was refused as a corrupt
+/// TLS record and never reached its origin.
+#[derive(Debug, PartialEq, Eq)]
+enum TunnelContent {
+    /// A TLS record (a handshake opens with content type 22).
+    Tls,
+    /// The start of an HTTP/1.x request line, or the HTTP/2 preface.
+    Http,
+    /// Neither: relayed untouched.
+    Other,
+}
+
+// cite(RFC 9110 § 9.3.6): "The CONNECT method requests that the recipient establish a tunnel to the destination origin server identified by the request target and, if successful, thereafter restrict its behavior to blind forwarding of data, in both directions, until the tunnel is closed."
+fn tunnel_content(first: &[u8]) -> TunnelContent {
+    if first.first() == Some(&0x16) {
+        return TunnelContent::Tls;
+    }
+    // A method is a token; every registered one, and every one a client
+    // writes, is uppercase letters. The segment may end before the space.
+    let method = first.split(|b| *b == b' ').next().unwrap_or(first);
+    let opens_a_request = !method.is_empty()
+        && method.len() <= 32
+        && method.iter().all(u8::is_ascii_uppercase)
+        && (method.len() < first.len() || first.len() <= 32);
+    if opens_a_request {
+        TunnelContent::Http
+    } else {
+        TunnelContent::Other
+    }
+}
+
+/// An IO that hands back octets already read from it before reading more.
+struct Rewind<T> {
+    prefix: bytes::Bytes,
+    inner: T,
+}
+
+impl<T: tokio::io::AsyncRead + Unpin> tokio::io::AsyncRead for Rewind<T> {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        if !self.prefix.is_empty() {
+            let n = self.prefix.len().min(buf.remaining());
+            let head = self.prefix.split_to(n);
+            buf.put_slice(&head);
+            return std::task::Poll::Ready(Ok(()));
+        }
+        std::pin::Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl<T: tokio::io::AsyncWrite + Unpin> tokio::io::AsyncWrite for Rewind<T> {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+    // Delegated, not left to the default, which writes the first buffer alone:
+    // rustls writes a refused handshake's alert as a vectored last gasp, once,
+    // and the default dropped every buffer after the first, so a client
+    // offering no protocol this proxy speaks saw an EOF and not the alert.
+    fn poll_write_vectored(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write_vectored(cx, bufs)
+    }
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
+}
+
 pub(super) async fn handle_connect(
     client_conn: Upgraded,
     uri: Uri,
     shared: Arc<Shared>,
     conn_metadata: Arc<crate::connection::ConnectionMetadata>,
 ) -> anyhow::Result<()> {
+    use tokio::io::AsyncReadExt;
     let host = uri.host().unwrap_or("unknown");
+    let port = uri.port_u16().unwrap_or(443);
 
     // Check for passthrough domains
     if shared
@@ -94,40 +191,98 @@ pub(super) async fn handle_connect(
         .any(|d| passthrough_matches(host, d))
     {
         info!(%host, "tunneling connection (passthrough)");
-        if let Err(e) = tunnel(client_conn, host, uri.port_u16().unwrap_or(443)).await {
+        if let Err(e) = tunnel(TokioIo::new(client_conn), host, port).await {
             error!("tunnel error: {}", e);
         }
         return Ok(());
     }
 
-    let ca = match shared.ca.as_ref() {
-        Some(c) => c,
-        None => {
-            error!("handle_connect called when TLS CA is not configured");
-            return Ok(());
-        }
-    };
-    let cert = ca.gen_cert_for_domain(host)?;
-
-    let mut server_config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_cert_resolver(Arc::new(AlwaysResolves::new(cert)));
-
-    // Configure ALPN to support HTTP/2 and HTTP/1.1
-    server_config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-
-    let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server_config));
-    // Wrap the hyper `Upgraded` (which implements hyper's `Read`/`Write`) with
-    // `TokioIo` so it implements tokio's `AsyncRead`/`AsyncWrite` required by
-    // `tokio_rustls::TlsAcceptor::accept`.
-    let stream = match acceptor.accept(TokioIo::new(client_conn)).await {
-        Ok(stream) => stream,
-        Err(e) => {
-            record_refused_handshake(&shared, conn_metadata.id, &e);
-            return Err(e.into());
-        }
+    // The client speaks first in TLS and in HTTP, and what it says first
+    // decides how the tunnel is read; the octets are handed back to whichever
+    // reader takes it.
+    let mut client = TokioIo::new(client_conn);
+    let mut first = vec![0u8; 4096];
+    let n = client.read(&mut first).await?;
+    if n == 0 {
+        return Ok(());
+    }
+    first.truncate(n);
+    let content = tunnel_content(&first);
+    let client = Rewind {
+        prefix: bytes::Bytes::from(first),
+        inner: client,
     };
 
+    match content {
+        TunnelContent::Other => {
+            info!(%host, "tunneling connection (neither TLS nor HTTP)");
+            if let Err(e) = tunnel(client, host, port).await {
+                error!("tunnel error: {}", e);
+            }
+            Ok(())
+        }
+        TunnelContent::Http => {
+            serve_tunnel(
+                client,
+                uri,
+                shared,
+                conn_metadata,
+                hyper::http::uri::Scheme::HTTP,
+            )
+            .await;
+            Ok(())
+        }
+        TunnelContent::Tls => {
+            // With TLS interception off there is no CA to mint under, and the
+            // tunnel is relayed opaque, as a passthrough domain's is.
+            let Some(ca) = shared.ca.as_ref() else {
+                info!(%host, "tunneling connection (TLS interception off)");
+                if let Err(e) = tunnel(client, host, port).await {
+                    error!("tunnel error: {}", e);
+                }
+                return Ok(());
+            };
+            let cert = ca.gen_cert_for_domain(host)?;
+
+            let mut server_config = rustls::ServerConfig::builder()
+                .with_no_client_auth()
+                .with_cert_resolver(Arc::new(AlwaysResolves::new(cert)));
+
+            // Configure ALPN to support HTTP/2 and HTTP/1.1
+            server_config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+
+            let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server_config));
+            let stream = match acceptor.accept(client).await {
+                Ok(stream) => stream,
+                Err(e) => {
+                    record_refused_handshake(&shared, conn_metadata.id, &e);
+                    return Err(e.into());
+                }
+            };
+            serve_tunnel(
+                stream,
+                uri,
+                shared,
+                conn_metadata,
+                hyper::http::uri::Scheme::HTTPS,
+            )
+            .await;
+            Ok(())
+        }
+    }
+}
+
+/// Serve the HTTP inside a tunnel, decrypted or plain, with `scheme` as the
+/// scheme of every request the tunnel carries.
+async fn serve_tunnel<S>(
+    stream: S,
+    uri: Uri,
+    shared: Arc<Shared>,
+    conn_metadata: Arc<crate::connection::ConnectionMetadata>,
+    scheme: hyper::http::uri::Scheme,
+) where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let shutdown = shared.shutdown.clone();
     let connection_id = conn_metadata.id;
     let events = shared.clone();
@@ -144,23 +299,18 @@ pub(super) async fn handle_connect(
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
         let tunnel = tunnel.clone();
+        let scheme = scheme.clone();
         let mut req = written.credit(req);
         req.extensions_mut().insert(owed.clone());
         let fut: ServiceFuture = Box::pin(async move {
-            handle_inner_request(
-                req,
-                shared,
-                conn_metadata,
-                hyper::http::uri::Scheme::HTTPS,
-                tunnel,
-            )
-            .await
-            .map(super::dated_if_own)
+            handle_inner_request(req, shared, conn_metadata, scheme, tunnel)
+                .await
+                .map(super::dated_if_own)
         });
         fut
     });
 
-    // Build an auto-detect HTTP connection for the TLS stream, and drive it
+    // Build an auto-detect HTTP connection for the tunnel, and drive it
     // against the shutdown token exactly as the plain accept loop does — the
     // MITM leg was the one connection driver that outlived a graceful shutdown
     // until its client went away on its own.
@@ -171,7 +321,7 @@ pub(super) async fn handle_connect(
     tokio::select! {
         res = conn.as_mut() => {
             if let Err(e) = res {
-                error!("TLS connection error: {}", e);
+                error!("tunnel connection error: {}", e);
                 super::record_unparseable_request(&events, connection_id, &*e);
             }
         }
@@ -179,40 +329,44 @@ pub(super) async fn handle_connect(
             // Finish in-flight requests but stop reading new ones.
             conn.as_mut().graceful_shutdown();
             if let Err(e) = conn.await {
-                error!("TLS connection error after graceful shutdown: {}", e);
+                error!("tunnel connection error after graceful shutdown: {}", e);
             }
         }
     }
-
-    Ok(())
 }
 
-async fn tunnel(upgraded: Upgraded, host: &str, port: u16) -> std::io::Result<()> {
-    trace!("tunnel: connecting to {}:{}", host, port);
-    let mut server = tokio::net::TcpStream::connect((host, port)).await?;
-    trace!("tunnel: connected to {}:{}", host, port);
-    // Wrap both sides in TokioIo so they implement tokio::AsyncRead/Write
-    let mut upgraded_io = TokioIo::new(upgraded);
-    let (n1, n2) = tokio::io::copy_bidirectional(&mut upgraded_io, &mut server).await?;
-    trace!("tunnel: copy finished: {} bytes -> {} bytes", n1, n2);
-    Ok(())
-}
-
-#[cfg(test)]
-async fn tunnel_with_io<S>(mut upgraded_io: S, host: &str, port: u16) -> std::io::Result<()>
+/// Relay a tunnel's octets to `host:port` and back, untouched.
+async fn tunnel<S>(mut client: S, host: &str, port: u16) -> std::io::Result<()>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
-    trace!("tunnel (test helper): connecting to {}:{}", host, port);
+    trace!("tunnel: connecting to {}:{}", host, port);
     let mut server = tokio::net::TcpStream::connect((host, port)).await?;
-    // Perform bidirectional copy between the upgraded side and the remote server
-    let (n1, n2) = tokio::io::copy_bidirectional(&mut upgraded_io, &mut server).await?;
+    let (n1, n2) = tokio::io::copy_bidirectional(&mut client, &mut server).await?;
     trace!("tunnel: copy finished: {} bytes -> {} bytes", n1, n2);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    /// A tunnel is read by what its client sends first: a TLS record, the start
+    /// of an HTTP request (whole or cut before its space), or anything else.
+    #[rstest::rstest]
+    #[case(b"\x16\x03\x01\x02\x00", super::TunnelContent::Tls)]
+    #[case(b"GET /x HTTP/1.1\r\nHost: a\r\n\r\n", super::TunnelContent::Http)]
+    #[case(b"PUT /up HTTP/1.1\r\n", super::TunnelContent::Http)]
+    #[case(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", super::TunnelContent::Http)]
+    #[case(b"GE", super::TunnelContent::Http)]
+    #[case(b"SSH-2.0-OpenSSH_9.6\r\n", super::TunnelContent::Other)]
+    #[case(b"\x00\x01binary", super::TunnelContent::Other)]
+    #[case(b"get / HTTP/1.1\r\n", super::TunnelContent::Other)]
+    fn a_tunnel_is_read_by_what_its_client_sends_first(
+        #[case] first: &[u8],
+        #[case] content: super::TunnelContent,
+    ) {
+        assert_eq!(super::tunnel_content(first), content);
+    }
+
     use super::*;
     use crate::ca::CertificateAuthority;
     use crate::proxy::http::{handle_inner_request, handle_request};
@@ -251,8 +405,10 @@ mod tests {
         );
     }
 
+    /// A tunnel is opened with or without a CA (without one it is relayed
+    /// opaque); a `CONNECT` inside a tunnel is refused either way.
     #[rstest]
-    #[case(false, false, 405u16)]
+    #[case(false, false, 200u16)]
     #[case(false, true, 200u16)]
     #[case(true, false, 405u16)]
     #[case(true, true, 405u16)]
@@ -380,7 +536,7 @@ mod tests {
         let (mut client_side, server_side) = tokio::io::duplex(64);
 
         // Run the tunnel helper which will connect to the mock server and copy data
-        let t = tokio::spawn(async move { tunnel_with_io(server_side, "127.0.0.1", port).await });
+        let t = tokio::spawn(async move { tunnel(server_side, "127.0.0.1", port).await });
 
         // Write 'ping' from the client side and read 'pong' in response
         tokio::io::AsyncWriteExt::write_all(&mut client_side, b"ping").await?;
@@ -408,7 +564,7 @@ mod tests {
         let (mut client_side, server_side) = tokio::io::duplex(64);
 
         // Run the tunnel helper which should fail to connect
-        let t = tokio::spawn(async move { tunnel_with_io(server_side, "127.0.0.1", port).await });
+        let t = tokio::spawn(async move { tunnel(server_side, "127.0.0.1", port).await });
 
         // Write some data; the tunnel should error when trying to connect
         let _ = client_side.write_all(b"ping").await;
@@ -437,7 +593,7 @@ mod tests {
         });
 
         let (mut client_side, server_side) = tokio::io::duplex(64);
-        let t = tokio::spawn(async move { tunnel_with_io(server_side, "127.0.0.1", port).await });
+        let t = tokio::spawn(async move { tunnel(server_side, "127.0.0.1", port).await });
 
         // send 4 bytes even though server only reads 2 and then closes
         client_side.write_all(b"ping").await?;

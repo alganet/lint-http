@@ -316,7 +316,10 @@ async fn connect_tls_alpn_mismatch_fails_handshake() -> anyhow::Result<()> {
     .await
     .expect_err("handshake should fail with NoApplicationProtocol");
     let msg = format!("{}", err);
-    assert!(msg.contains("NoApplicationProtocol") || msg.contains("no application protocol"));
+    assert!(
+        msg.contains("NoApplicationProtocol") || msg.contains("no application protocol"),
+        "{msg}"
+    );
 
     // 5) Because the TLS handshake failed due to ALPN mismatch, the upstream
     // mock should not have received any requests.
@@ -508,6 +511,116 @@ async fn an_interim_response_crosses_an_intercepted_tunnel_early() -> anyhow::Re
         !text.contains(" 200 "),
         "the final response is not yet sent: {text}"
     );
+
+    handle.abort();
+    let _ = handle.await;
+    Ok(())
+}
+
+/// A tunnel opened for plaintext HTTP, as Node's `fetch` opens one for an
+/// `http://` target, carries a request the proxy reads and forwards, and an
+/// opaque protocol is relayed untouched. Every tunnel used to start a TLS
+/// handshake, so the request was refused as a corrupt record.
+#[tokio::test]
+async fn a_tunnel_carrying_plain_http_or_another_protocol_is_not_read_as_tls() -> anyhow::Result<()>
+{
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mock = MockServer::start().await;
+    Mock::given(wiremock::matchers::method("GET"))
+        .and(wiremock::matchers::path("/plain"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
+        .mount(&mock)
+        .await;
+    let echo = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let echo_port = echo.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = echo.accept().await {
+            tokio::spawn(async move {
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = sock.read(&mut buf).await {
+                    if n == 0 || sock.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+
+    let mut temp = TempFiles::new();
+    let cfg = tls_config(&mut temp);
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    async fn open(proxy: SocketAddr, port: u16) -> anyhow::Result<tokio::net::TcpStream> {
+        let mut s = tokio::net::TcpStream::connect(proxy).await?;
+        s.write_all(
+            format!("CONNECT 127.0.0.1:{port} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n")
+                .as_bytes(),
+        )
+        .await?;
+        let mut reply = Vec::new();
+        let mut b = [0u8; 512];
+        while !reply.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = timeout(Duration::from_secs(3), s.read(&mut b)).await??;
+            anyhow::ensure!(n > 0, "EOF before the CONNECT reply");
+            reply.extend_from_slice(&b[..n]);
+        }
+        anyhow::ensure!(
+            reply.starts_with(b"HTTP/1.1 200"),
+            "{}",
+            String::from_utf8_lossy(&reply)
+        );
+        Ok(s)
+    }
+
+    let port = mock.address().port();
+    let mut s = open(proxy, port).await?;
+    s.write_all(
+        format!("GET /plain HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
+            .as_bytes(),
+    )
+    .await?;
+    let mut got = Vec::new();
+    timeout(Duration::from_secs(3), s.read_to_end(&mut got)).await??;
+    let text = String::from_utf8_lossy(&got);
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    assert!(text.ends_with("ok"), "{text}");
+
+    let mut s = open(proxy, echo_port).await?;
+    s.write_all(b"\x00\x01opaque").await?;
+    let mut back = [0u8; 8];
+    timeout(Duration::from_secs(3), s.read_exact(&mut back)).await??;
+    assert_eq!(&back, b"\x00\x01opaque");
+
+    handle.abort();
+    let _ = handle.await;
+    Ok(())
+}
+
+/// With TLS interception off, an HTTPS tunnel is relayed opaque: the client's
+/// own handshake reaches the origin, and its request is answered. It used to be
+/// refused `405`, though the configuration documents an opaque tunnel.
+#[tokio::test]
+async fn with_interception_off_an_https_tunnel_is_relayed_opaque() -> anyhow::Result<()> {
+    let mut temp = TempFiles::new();
+    let (port, origin_ca, hits) = spawn_tls_origin(&mut temp).await?;
+    let mut cfg = tls_config(&mut temp);
+    cfg.tls.enabled = false;
+    let (handle, addr, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let inner = format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n");
+    let (_neg, resp) = perform_connect_and_tls_with_alpn_opt(
+        addr,
+        "localhost",
+        port,
+        std::path::Path::new(&origin_ca),
+        None,
+        Some(&inner),
+    )
+    .await?;
+    let text = String::from_utf8_lossy(&resp.unwrap_or_default()).to_string();
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    assert!(hits_after(&hits).await > 0);
 
     handle.abort();
     let _ = handle.await;

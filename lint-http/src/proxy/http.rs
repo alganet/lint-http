@@ -39,41 +39,30 @@ where
         // fall back to and no origin-form to repair.
         let tunnel_facts = tunnel_facts(&req, &conn_metadata);
 
-        if shared.ca.is_some() {
-            let uri = req.uri().clone();
-            // The 200 below is this proxy's own answer and no origin sent it,
-            // which `record_tunnel_transaction` marks so that only the request
-            // half is judged.
-            super::exchange::record_tunnel_transaction(&shared, &tunnel_facts, 200).await;
-            // `shared` and `conn_metadata` are owned `Arc`s and this branch
-            // returns, so the task takes them rather than a second handle to
-            // each. They were cloned here only because the surrounding function
-            // goes on to use them — down a path this branch never reaches.
-            tokio::task::spawn(async move {
-                match hyper::upgrade::on(req).await {
-                    Ok(upgraded) => {
-                        if let Err(e) = handle_connect(upgraded, uri, shared, conn_metadata).await {
-                            error!("connect error: {}", e);
-                        }
+        // A tunnel is opened whether or not this proxy intercepts TLS: what
+        // goes through it decides how it is read (see `connect`), and with TLS
+        // interception off an HTTPS tunnel is relayed opaque, as the
+        // configuration documents, rather than refused.
+        let uri = req.uri().clone();
+        // The 200 below is this proxy's own answer and no origin sent it,
+        // which `record_tunnel_transaction` marks so that only the request
+        // half is judged.
+        super::exchange::record_tunnel_transaction(&shared, &tunnel_facts, 200).await;
+        // `shared` and `conn_metadata` are owned `Arc`s and this branch
+        // returns, so the task takes them rather than a second handle to
+        // each. They were cloned here only because the surrounding function
+        // goes on to use them — down a path this branch never reaches.
+        tokio::task::spawn(async move {
+            match hyper::upgrade::on(req).await {
+                Ok(upgraded) => {
+                    if let Err(e) = handle_connect(upgraded, uri, shared, conn_metadata).await {
+                        error!("connect error: {}", e);
                     }
-                    Err(e) => error!("upgrade error for {}: {}", uri, e),
                 }
-            });
-            return Ok(Response::new(boxed_full(Bytes::new())));
-        } else {
-            super::exchange::record_tunnel_transaction(&shared, &tunnel_facts, 405).await;
-            return Ok(Response::builder()
-                .status(405)
-                .body(boxed_full(Bytes::from(
-                    "CONNECT not supported (TLS disabled)",
-                )))
-                .unwrap_or_else(|e| {
-                    error!("failed to build 405 response: {}", e);
-                    Response::new(boxed_full(Bytes::from(
-                        "CONNECT not supported (TLS disabled)",
-                    )))
-                }));
-        }
+                Err(e) => error!("upgrade error for {}: {}", uri, e),
+            }
+        });
+        return Ok(Response::new(boxed_full(Bytes::new())));
     }
 
     // The proxy's own two paths are answered only for a request addressed to
@@ -141,15 +130,21 @@ where
 }
 
 /// Whether `uri` names a server other than the one a tunnel was opened to:
-/// another host, without regard to case, or another port, 443 standing for
-/// none on either side.
+/// another host, without regard to case, or another port. A target with no
+/// port has its scheme's: 80 for `http`, which a tunnel carrying plaintext
+/// HTTP serves, and 443 otherwise.
 fn outside_tunnel(uri: &Uri, tunnel: &hyper::http::uri::Authority) -> bool {
     let Some(target) = uri.authority() else {
         return false;
     };
-    let port = |p: Option<u16>| p.unwrap_or(443);
+    let default = if uri.scheme_str() == Some("http") {
+        80
+    } else {
+        443
+    };
     let host = |h: &str| h.trim_end_matches('.').to_ascii_lowercase();
-    host(target.host()) != host(tunnel.host()) || port(target.port_u16()) != port(tunnel.port_u16())
+    host(target.host()) != host(tunnel.host())
+        || target.port_u16().unwrap_or(default) != tunnel.port_u16().unwrap_or(443)
 }
 
 /// The request facts for a CONNECT.
@@ -935,7 +930,8 @@ mod tests {
     }
 
     /// A target is outside its tunnel when it names another host or port;
-    /// case, a trailing root dot and an omitted 443 are not differences.
+    /// case, a trailing root dot and an omitted default port (80 for `http`,
+    /// 443 for `https`) are not differences.
     #[rstest::rstest]
     #[case::same("https://a.test/", "a.test:443", false)]
     #[case::case_and_dot("https://A.Test./x", "a.test:443", false)]
@@ -943,6 +939,8 @@ mod tests {
     #[case::other_host("https://b.test/", "a.test:443", true)]
     #[case::other_port("https://a.test:444/", "a.test:443", true)]
     #[case::no_authority("/", "a.test:443", false)]
+    #[case::plain_default_port("http://a.test/", "a.test:80", false)]
+    #[case::plain_is_not_443("http://a.test/", "a.test:443", true)]
     fn a_target_outside_its_tunnel_is_told(
         #[case] uri: &str,
         #[case] tunnel: &str,
@@ -1419,7 +1417,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn handle_request_connect_without_tls_returns_405() -> anyhow::Result<()> {
+    async fn handle_request_connect_without_tls_opens_the_tunnel() -> anyhow::Result<()> {
         let mut temp = crate::temp_files::TempFiles::new();
         let (shared, tmp, _cw) = make_shared_with_cfg(
             StdArc::new(crate::config::Config::default()),
@@ -1445,8 +1443,10 @@ mod tests {
         )
         .await?;
 
-        // Should return 405 because TLS is disabled
-        assert_eq!(resp.status().as_u16(), 405);
+        // With TLS interception off the tunnel is still opened, and relayed
+        // opaque: the configuration says so, and a 405 broke every HTTPS
+        // request a client sent through the proxy.
+        assert_eq!(resp.status().as_u16(), 200);
 
         let _ = fs::remove_file(&tmp).await;
         Ok(())

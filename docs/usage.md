@@ -315,7 +315,11 @@ they arrive, ahead of the final response, as RFC 9110 §15.2 asks of a proxy; an
 HTTP/1.0 client is sent none, which §15.2 forbids, and an HTTP/2 client is sent
 none either, nor are an HTTP/2 origin's passed on, because the HTTP/2 library
 underneath exposes no way to do either. Interim responses are not recorded. The
-capture keeps the request as the client sent it. Inside an intercepted tunnel,
+capture keeps the request as the client sent it. A `CONNECT` tunnel is read
+by what its client sends first: TLS is intercepted (or relayed opaque with
+`tls.enabled = false`), plaintext HTTP is read and linted as `http` (Node's
+`fetch` tunnels even an `http://` request), and anything else is relayed
+untouched. Inside an intercepted tunnel,
 a request naming another host or port than the `CONNECT` did is answered `421
 (Misdirected Request)` rather than forwarded there: the proxy holds a
 certificate for the tunnel's host alone, and the client's own connection would
