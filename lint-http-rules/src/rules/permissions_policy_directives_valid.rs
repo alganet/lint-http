@@ -498,11 +498,7 @@ fn ignored_items(list: &str, feature: &str) -> Verdict {
             bare.len() >= 2
                 && bare.starts_with('"')
                 && bare.ends_with('"')
-                && !crate::helpers::source_expression::is_host_or_scheme_source(
-                    &bare[1..bare.len() - 1]
-                        .replace("\\\"", "\"")
-                        .replace("\\\\", "\\"),
-                )
+                && !holds_source_expression(bare)
         })
         .collect();
     let listed = |found: &[&str]| {
@@ -542,6 +538,19 @@ fn ignored_items(list: &str, feature: &str) -> Verdict {
                 .join("; "),
         ),
     }
+}
+
+/// Whether a quoted String holds a `permissions-source-expression`, which is
+/// what § 5.2 permits a String in an allowlist to hold: its escapes undone,
+/// then asked what a CSP source list asks of an unquoted source.
+fn holds_source_expression(quoted: &str) -> bool {
+    let held = quoted
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .unwrap_or(quoted);
+    crate::helpers::source_expression::is_host_or_scheme_source(
+        &held.replace("\\\"", "\"").replace("\\\\", "\\"),
+    )
 }
 
 /// Judge the Member Value: is it one of the forms § 5.2 permits?
@@ -609,12 +618,31 @@ fn judge_allowlist(item: &str, feature: &str) -> Verdict {
     }
 
     if item.starts_with('"') {
-        return if is_quoted_string(item) {
-            Verdict::Enforced
-        } else {
-            Verdict::FieldDiscarded(
+        if !is_quoted_string(item) {
+            return Verdict::FieldDiscarded(
                 &STRUCTURED_FIELD_VALUE_MALFORMED,
                 format!("member '{}' has invalid quoted-string", feature),
+            );
+        }
+        // The String form is permitted for what it holds, at the top level as
+        // inside a list: "a String containing the ASCII
+        // permissions-source-expression". One holding none is a Member Value
+        // of "any other form", which costs the member -- the outcome a Token
+        // other than `self` and `*` has here, and not the one item an Inner
+        // List loses.
+        // cite(Permissions Policy § 5.2): "Member Values of any other form will cause the entire Dictionary Member to be ignored by the processing steps."
+        return if holds_source_expression(item) {
+            Verdict::Enforced
+        } else {
+            Verdict::DirectiveIgnored(
+                &PERMISSIONS_POLICY_ALLOWLIST_INVALID,
+                format!(
+                    "member '{}' has the string {} as its allowlist, which no \
+                     permissions-source-expression derives, so a recipient ignores the member: \
+                     the string holds a scheme-source or a host-source, whose host takes `*` \
+                     only as its whole first label, as \"https://*.a.example\"",
+                    feature, item
+                ),
             )
         };
     }
@@ -969,6 +997,32 @@ mod tests {
         assert_eq!(
             ids.contains(&"permissions_policy_allowlist_item_ignored"),
             dropped,
+            "{hdr}: {ids:?}"
+        );
+    }
+
+    /// A String standing as the whole allowlist is held to what it holds as
+    /// one inside a list is, and one holding no permissions-source-expression
+    /// costs the member, as a Token other than `self` and `*` does there.
+    #[rstest]
+    #[case("geolocation=\"\"", true)]
+    #[case("geolocation=\"data:///bad-origin\"", true)]
+    #[case("fullscreen=\"https://foo.*.example.com\"", true)]
+    #[case("geolocation=\"https://example.com\"", false)]
+    #[case("fullscreen=\"https://*.example.com\"", false)]
+    #[case("payment=\"https://example.net/\"", false)]
+    fn a_top_level_string_no_source_expression_derives_costs_the_member(
+        #[case] hdr: &str,
+        #[case] ignored: bool,
+    ) {
+        let ids = ids_for(hdr);
+        assert_eq!(
+            ids.contains(&"permissions_policy_allowlist_invalid"),
+            ignored,
+            "{hdr}: {ids:?}"
+        );
+        assert!(
+            !ids.contains(&"permissions_policy_allowlist_item_ignored"),
             "{hdr}: {ids:?}"
         );
     }

@@ -2415,7 +2415,7 @@ sources:
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
     cited_by:
     - file: lint-http-rules/src/violations/permissions_policy.rs
-      line: 123
+      line: 127
   - label: permissions_policy_directives_valid
     section: § 5.2
     snippet: Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present.
@@ -2423,11 +2423,11 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 471
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 598
+      line: 607
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 650
+      line: 678
     - file: lint-http-rules/src/violations/permissions_policy.rs
-      line: 152
+      line: 156
   - label: permissions_policy_directives_valid (2)
     section: § 5.2
     snippet: Member Values of any other form will cause the entire Dictionary Member to be ignored by the processing steps.
@@ -2435,15 +2435,17 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 238
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 549
+      line: 558
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 633
     - file: lint-http-rules/src/violations/permissions_policy.rs
-      line: 83
+      line: 87
   - label: permissions_policy_directives_valid (3)
     section: § 5.2
     snippet: The Member Names must be Tokens.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 795
+      line: 823
     - file: lint-http-rules/src/violations/permissions_policy.rs
       line: 29
   - label: permissions_policy_directives_valid (4)
@@ -2451,7 +2453,7 @@ sources:
     snippet: 'The Member Values represent allowlists, and must be one of:'
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 548
+      line: 557
   - label: permissions_policy_directives_valid (5)
     section: § 9.2
     snippet: If element is a valid permissions-source-expression, append element to allowlist’s expressions.
@@ -2459,7 +2461,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 493
     - file: lint-http-rules/src/violations/permissions_policy.rs
-      line: 151
+      line: 155
   - label: permissions_policy_directives_valid (6)
     section: § 9.2
     snippet: If params["report-to"] exists, and is a token, then set reporting-config[feature] to params["report-to"].
@@ -2467,7 +2469,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 248
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 750
+      line: 778
 - label: P3P
   url: https://www.w3.org/TR/P3P/
   type: text/html
@@ -20520,7 +20522,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 369
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1265
+      line: 1319
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 346
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
@@ -20626,9 +20628,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 912
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 584
+      line: 593
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1221
+      line: 1275
   - label: lint-http-rules/src/helpers/structured_fields.rs (23)
     section: § 4.2.1.2
     snippet: 'If the first character of input_string is ")":'
@@ -20642,9 +20644,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 935
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 590
+      line: 599
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1294
+      line: 1348
   - label: lint-http-rules/src/helpers/structured_fields.rs (25)
     section: § 4.2.1.2
     snippet: Let item be the result of running Parsing an Item (Section 4.2.3) with input_string.
@@ -20726,7 +20728,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 360
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1239
+      line: 1293
   - label: lint-http-rules/src/helpers/structured_fields.rs (37)
     section: § 4.2.2
     snippet: Let value be Boolean true.
@@ -20842,7 +20844,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 1292
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 691
+      line: 719
   - label: lint-http-rules/src/helpers/structured_fields.rs (49)
     section: § 4.2.3.2
     snippet: Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
@@ -20850,7 +20852,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 1278
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 765
+      line: 793
   - label: lint-http-rules/src/helpers/structured_fields.rs (50)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not lcalpha or "*", fail parsing.
@@ -20862,7 +20864,7 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 134
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 718
+      line: 746
   - label: lint-http-rules/src/helpers/structured_fields.rs (51)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not one of lcalpha, DIGIT, "_", "-", ".", or "*", return output_string.
@@ -21040,9 +21042,9 @@ sources:
     snippet: Member keys cannot contain uppercase characters.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 633
+      line: 661
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 796
+      line: 824
   - label: priority_header_syntax
     section: § 3.3.1
     snippet: While it is possible to serialize Integers with leading zeros (e.g., "0002", "-01") and signed zero ("-0"), these distinctions may not be preserved by implementations.
