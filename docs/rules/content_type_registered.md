@@ -20,6 +20,8 @@ Reports a `Content-Type` naming a media type that the IANA Media Types registry 
 
 **The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are.
 
+**Four types HTML templates are told so.** HTML's IANA chapter writes a registration template for `text/event-stream`, `text/ping`, `application/speculationrules+json` and `application/microdata+json`, which the registry has not entered. Each is still outside the registry and still reported, and its finding names the section that says what the content is, in place of saying that nothing does.
+
 ## Violations
 
 - [javascript_media_type_obsolete](../violations/javascript_media_type_obsolete.md) — A response labels JavaScript with a type other than text/javascript

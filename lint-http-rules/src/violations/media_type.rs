@@ -151,7 +151,10 @@ defects! {
 
     /// A well-formed `type/subtype` that the IANA Media Types registry does not
     /// hold. The tokens parse, the pair is comparable, and a recipient has no
-    /// registration telling it what the bytes are.
+    /// registration telling it what the bytes are -- save for the four types
+    /// HTML writes a registration template for and the registry has not
+    /// entered (`text/event-stream` among them), whose finding names the
+    /// template instead.
     ///
     /// **Measured against the registry**, as the snapshot in
     /// [`crate::registries`] carries it, with what the operator's `allowed`
