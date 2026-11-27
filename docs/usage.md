@@ -306,7 +306,15 @@ origin did not send; the proxy's own replies (an error, its CA certificate)
 carry a `Date` of their own. It does
 drop the hop-by-hop fields §7.6.1 names, replaces `Host` with the target's
 authority, and joins the `cookie` crumbs an HTTP/2 or HTTP/3 client split into
-one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. The
+one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. It
+writes every field name it forwards over HTTP/1.x in lowercase, in both
+directions; names are case-insensitive (RFC 9110 §5.1), so only a peer that
+compares them as written would notice. An origin's interim responses (a `103
+Early Hints`, a `100 Continue`) are forwarded to an HTTP/1.1 or HTTP/3 client as
+they arrive, ahead of the final response, as RFC 9110 §15.2 asks of a proxy; an
+HTTP/1.0 client is sent none, which §15.2 forbids, and an HTTP/2 client is sent
+none either, nor are an HTTP/2 origin's passed on, because the HTTP/2 library
+underneath exposes no way to do either. Interim responses are not recorded. The
 capture keeps the request as the client sent it. Inside an intercepted tunnel,
 a request naming another host or port than the `CONNECT` did is answered `421
 (Misdirected Request)` rather than forwarded there: the proxy holds a
