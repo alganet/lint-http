@@ -341,7 +341,8 @@ struct SessionArgs {
     all_hosts: bool,
     /// Let the child's stderr through. Off by default, so the report has stderr
     /// to itself — and because a browser writes a great deal of it, none of it
-    /// about the site being linted.
+    /// about the site being linted. When the command fails, the text report
+    /// ends with the last lines it wrote there either way.
     #[arg(long)]
     show_child_stderr: bool,
 }
@@ -3015,6 +3016,14 @@ async fn run_wrapped(args: RunArgs, global: &GlobalArgs) -> anyhow::Result<u8> {
             fail_on: args.session.fail_on.map(Into::into),
         },
     )?;
+    // The JSON document is written to stderr too, and a line after it would
+    // make it unreadable, so the note goes with the text report alone.
+    if !matches!(global.format(), OutputFormat::Json) {
+        write_stderr(&proxied_run::failed_child_note(
+            run.exit_code,
+            &run.stderr_tail,
+        ))?;
+    }
     Ok(session_exit(
         run.exit_code.unwrap_or(1),
         args.session.fail_on,
@@ -3180,8 +3189,8 @@ async fn drive(
     // A failure to launch is still an error and propagates; an interrupt is not,
     // because ending a session with Ctrl-C is how an interactive one ordinarily
     // ends. Distinguishing them is why `await_child` returns a `ChildOutcome`.
-    let outcome =
-        proxied_run::await_child(spawn_driven(launch.command, session_args.show_child_stderr))
+    let (outcome, stderr_tail) =
+        proxied_run::await_child_kept(spawn_driven(launch.command, session_args.show_child_stderr))
             .await?;
 
     // Drained *before* the live reporter is stopped, so the last transactions —
@@ -3198,9 +3207,9 @@ async fn drive(
         // command open.
         let _ = tokio::time::timeout(std::time::Duration::from_secs(2), live).await;
     }
-    let exit = match outcome {
-        proxied_run::ChildOutcome::Exited(status) => status.code().unwrap_or(0),
-        proxied_run::ChildOutcome::Interrupted => 0,
+    let (exit, code) = match outcome {
+        proxied_run::ChildOutcome::Exited(status) => (status.code().unwrap_or(0), status.code()),
+        proxied_run::ChildOutcome::Interrupted => (0, Some(0)),
     };
 
     let findings = report_session(
@@ -3215,6 +3224,9 @@ async fn drive(
             fail_on: session_args.fail_on.map(Into::into),
         },
     )?;
+    if !matches!(global.format(), OutputFormat::Json) {
+        write_stderr(&proxied_run::failed_child_note(code, &stderr_tail))?;
+    }
     Ok(session_exit(exit, session_args.fail_on, &findings))
 }
 
@@ -3242,7 +3254,7 @@ fn raise(objections: &[driver::Objection]) -> anyhow::Result<()> {
 async fn spawn_driven(
     mut command: tokio::process::Command,
     show_stderr: bool,
-) -> anyhow::Result<std::process::ExitStatus> {
+) -> anyhow::Result<(std::process::ExitStatus, proxied_run::ChildStderr)> {
     let program = command
         .as_std()
         .get_program()
@@ -3252,13 +3264,13 @@ async fn spawn_driven(
     // — a browser profile, a trust bundle — when it ends, so a detached child
     // would be reading and writing a directory that is going away.
     command.kill_on_drop(true);
-    if !show_stderr {
-        command.stderr(std::process::Stdio::null());
-    }
-    command
-        .status()
-        .await
-        .map_err(|e| anyhow::anyhow!("failed to run `{program}`: {e}"))
+    proxied_run::ChildStderr::hide(&mut command, show_stderr);
+    let mut child = command
+        .spawn()
+        .map_err(|e| anyhow::anyhow!("failed to run `{program}`: {e}"))?;
+    let stderr = proxied_run::ChildStderr::drain(&mut child);
+    let status = child.wait().await?;
+    Ok((status, stderr))
 }
 
 /// Print findings as their transactions commit.

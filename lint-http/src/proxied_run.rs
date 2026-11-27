@@ -88,6 +88,96 @@ pub struct WrappedRun {
     pub unread: usize,
     /// Where the captures were written, when the caller asked to keep them.
     pub captures_path: Option<PathBuf>,
+    /// The last lines the child wrote to the stderr it was not shown, when it
+    /// was hidden; see [`ChildStderr`].
+    pub stderr_tail: Vec<String>,
+}
+
+/// How many of a hidden stderr's last lines are kept, and how long each may be.
+const STDERR_TAIL_LINES: usize = 20;
+const STDERR_LINE_CHARS: usize = 300;
+
+/// A child's stderr when it is not shown: drained as it is written, so the
+/// child never blocks on a full pipe, and its last lines kept.
+///
+/// It used to go to the void. A wrapped command that failed then left a report
+/// and an exit status and no reason: Node's fetch, refused by the proxy, wrote
+/// its error there, and `lint-http run -- npm test` loses a test runner's. The
+/// report can now say what the command said last, when it failed.
+pub struct ChildStderr(Option<tokio::task::JoinHandle<Vec<String>>>);
+
+impl ChildStderr {
+    /// Pipe `command`'s stderr unless it is to be shown.
+    pub fn hide(command: &mut tokio::process::Command, show: bool) -> bool {
+        if !show {
+            command.stderr(std::process::Stdio::piped());
+        }
+        !show
+    }
+
+    /// Start draining the spawned child's piped stderr, if it has one.
+    pub fn drain(child: &mut tokio::process::Child) -> Self {
+        use tokio::io::AsyncBufReadExt;
+        Self(child.stderr.take().map(|stderr| {
+            tokio::spawn(async move {
+                let mut tail = std::collections::VecDeque::with_capacity(STDERR_TAIL_LINES);
+                let mut lines = tokio::io::BufReader::new(stderr).split(b'\n');
+                while let Ok(Some(line)) = lines.next_segment().await {
+                    let line = String::from_utf8_lossy(&line);
+                    let line: String = line
+                        .trim_end_matches('\r')
+                        .chars()
+                        .take(STDERR_LINE_CHARS)
+                        .collect();
+                    if tail.len() == STDERR_TAIL_LINES {
+                        tail.pop_front();
+                    }
+                    tail.push_back(line);
+                }
+                tail.into_iter().collect()
+            })
+        }))
+    }
+
+    /// The lines kept, once the child has exited.
+    pub async fn tail(self) -> Vec<String> {
+        match self.0 {
+            Some(task) => tokio::time::timeout(std::time::Duration::from_secs(2), task)
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_default(),
+            None => Vec::new(),
+        }
+    }
+}
+
+/// What to print after a report when the wrapped command failed and its
+/// stderr was hidden: its exit, the last lines it wrote, and how to see all of
+/// them. Empty when it succeeded, or wrote nothing there.
+pub fn failed_child_note(exit_code: Option<i32>, tail: &[String]) -> String {
+    if exit_code == Some(0) || tail.is_empty() {
+        return String::new();
+    }
+    let how = match exit_code {
+        Some(code) => format!("exited {code}"),
+        None => "was ended by a signal".to_string(),
+    };
+    let mut note = format!(
+        "\nthe command {how}; the last {} of what it wrote to stderr, which is hidden \
+         (--show-child-stderr shows it all):\n",
+        if tail.len() == 1 {
+            "line".to_string()
+        } else {
+            format!("{} lines", tail.len())
+        }
+    );
+    for line in tail {
+        note.push_str("  ");
+        note.push_str(line);
+        note.push('\n');
+    }
+    note
 }
 
 /// A proxy that exists for the length of one child process.
@@ -363,6 +453,25 @@ pub async fn await_child(
     }
 }
 
+/// [`await_child`] for a child whose hidden stderr is being kept: the outcome,
+/// and the last lines it wrote there once it has exited.
+pub async fn await_child_kept(
+    child: impl std::future::Future<Output = anyhow::Result<(std::process::ExitStatus, ChildStderr)>>,
+) -> anyhow::Result<(ChildOutcome, Vec<String>)> {
+    let mut kept = None;
+    let outcome = await_child(async {
+        let (status, stderr) = child.await?;
+        kept = Some(stderr);
+        Ok(status)
+    })
+    .await?;
+    let tail = match kept {
+        Some(stderr) => stderr.tail().await,
+        None => Vec::new(),
+    };
+    Ok((outcome, tail))
+}
+
 /// Run `program` with `args` against a private proxy, and return what crossed
 /// it.
 pub async fn run_proxied(
@@ -373,14 +482,18 @@ pub async fn run_proxied(
     show_child_stderr: bool,
 ) -> anyhow::Result<WrappedRun> {
     let session = ProxySession::start(cfg, keep_captures).await?;
-    let status = await_child(spawn_child(
+    let (status, stderr_tail) = match await_child_kept(spawn_child(
         program,
         args,
         session.addr,
         session.trust_bundle.clone(),
         show_child_stderr,
     ))
-    .await;
+    .await
+    {
+        Ok((outcome, tail)) => (Ok(outcome), tail),
+        Err(e) => (Err(e), Vec::new()),
+    };
 
     let load = session.finish().await?;
     // The child's own failure is reported after the proxy is down, so a command
@@ -398,6 +511,7 @@ pub async fn run_proxied(
         records: load.records,
         unread: load.unread,
         captures_path: keep_captures.map(|p| p.to_path_buf()),
+        stderr_tail,
     })
 }
 
@@ -419,26 +533,26 @@ async fn spawn_child(
     addr: SocketAddr,
     ca_path: Option<PathBuf>,
     show_stderr: bool,
-) -> anyhow::Result<std::process::ExitStatus> {
+) -> anyhow::Result<(std::process::ExitStatus, ChildStderr)> {
     let mut command = tokio::process::Command::new(program);
     command.args(args);
-    // Dropping a `status()` future detaches the child by default. This session
-    // owns the files that child is reading, so a detached one outlives its own
+    // Dropping the child's future detaches it by default. This session owns
+    // the files that child is reading, so a detached one outlives its own
     // trust bundle — see `await_child`.
     command.kill_on_drop(true);
-    if !show_stderr {
-        command.stderr(std::process::Stdio::null());
-    }
+    ChildStderr::hide(&mut command, show_stderr);
     for (name, value) in client_env::client_env(addr, ca_path.as_deref()) {
         command.env(name, value);
     }
-    let status = command.status().await.map_err(|e| {
+    let mut child = command.spawn().map_err(|e| {
         // The overwhelmingly common failure is a typo'd or missing program, and
         // the raw io error names neither the program nor the fact that this is
         // the *child* failing rather than the proxy.
         anyhow::anyhow!("failed to run `{program}`: {e}")
     })?;
-    Ok(status)
+    let stderr = ChildStderr::drain(&mut child);
+    let status = child.wait().await?;
+    Ok((status, stderr))
 }
 
 /// Wait until the CA is completely written, and return its certificate PEM.
@@ -551,6 +665,62 @@ mod tests {
         assert_eq!(run.exit_code, Some(7));
         assert!(run.records.is_empty());
         Ok(())
+    }
+
+    /// A hidden stderr is kept, its last lines only, so a failed command can be
+    /// told why; a shown one is not piped at all.
+    #[tokio::test]
+    async fn a_hidden_stderr_keeps_its_last_lines() -> anyhow::Result<()> {
+        let script = "for i in $(seq 1 30); do echo line $i >&2; done; exit 3";
+        let run = run_proxied(
+            builtin(),
+            "sh",
+            &["-c".to_string(), script.to_string()],
+            None,
+            false,
+        )
+        .await?;
+        assert_eq!(run.exit_code, Some(3));
+        assert_eq!(run.stderr_tail.len(), STDERR_TAIL_LINES);
+        assert_eq!(run.stderr_tail.first().map(String::as_str), Some("line 11"));
+        assert_eq!(run.stderr_tail.last().map(String::as_str), Some("line 30"));
+
+        let shown = run_proxied(
+            builtin(),
+            "sh",
+            &["-c".to_string(), "exit 3".to_string()],
+            None,
+            true,
+        )
+        .await?;
+        assert!(shown.stderr_tail.is_empty());
+        Ok(())
+    }
+
+    /// The note says how the command ended, the lines it kept and how to see
+    /// them all, and is nothing for a command that succeeded or said nothing.
+    #[rstest::rstest]
+    #[case(Some(3), &["boom"], Some("the command exited 3; the last line of what it wrote to stderr"))]
+    #[case(None, &["a", "b"], Some("the command was ended by a signal; the last 2 lines"))]
+    #[case(Some(0), &["noise"], None)]
+    #[case(Some(1), &[], None)]
+    fn a_failed_command_is_told_with_what_it_said_last(
+        #[case] code: Option<i32>,
+        #[case] tail: &[&str],
+        #[case] opens: Option<&str>,
+    ) {
+        let tail: Vec<String> = tail.iter().map(|l| l.to_string()).collect();
+        let note = failed_child_note(code, &tail);
+        match opens {
+            Some(opens) => {
+                assert!(note.trim_start().starts_with(opens), "{note}");
+                assert!(note.contains("--show-child-stderr"), "{note}");
+                for line in &tail {
+                    assert!(note.contains(&format!("  {line}\n")), "{note}");
+                }
+            }
+            None => assert!(note.is_empty(), "{note}"),
+        }
     }
 
     /// The child really does receive the table, and the routing rows really do

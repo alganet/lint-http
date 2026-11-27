@@ -125,7 +125,7 @@ same four options for it.
 | `--fail-on <info\|warn\|error>` | Exit non-zero when a finding **in the report** reaches this severity. Findings `--min-severity` filtered out cannot trip it. Without it, the exit code is the child's. |
 | `--only-host <HOST>` | Report findings for this host and anything under it. Repeatable. |
 | `--all-hosts` | Report every host, including third parties the target pulls in. |
-| `--show-child-stderr` | Let the child's stderr through. Off by default, so the report has stderr to itself. |
+| `--show-child-stderr` | Let the child's stderr through. Off by default, so the report has stderr to itself; a failed command's last lines are shown either way. |
 
 Without either scoping flag, the report covers the hosts of whatever the session
 was pointed at: every URL the driver could read off the tool's own command line.
@@ -150,11 +150,13 @@ directory, puts both into the child's environment, runs it, and reports what
 crossed. When it ends the directory and the CA inside it are removed; only
 `--captures` leaves anything behind.
 
-- **The report goes to stderr, and the wrapped command's stderr is discarded.**
+- **The report goes to stderr, and the wrapped command's stderr is hidden.**
   Stdout is untouched, since it is the wrapped command's real output, so the two
   separate with a plain redirect as in the last example above. This does hide
   progress output from tools that write it to stderr (`npm`, `pytest`);
-  `--show-child-stderr` is the way back.
+  `--show-child-stderr` is the way back. When the command fails, the text
+  report ends with how it ended and the last lines it wrote to stderr, so a
+  failure is not left without its reason.
 - **The report is what the proxy found, not a second pass over the capture.**
   The rules ran on each transaction as it crossed, with its body in hand, and
   the report reads those findings back. A replay through `lint-captures` cannot
