@@ -66,6 +66,10 @@ pub(super) struct ProxiedRequest {
     /// Where an interim response the upstream leg reads is carried, for a
     /// client transport that can send one (see [`super::interim`]).
     pub interim: Option<super::interim::InterimSink>,
+    /// The client request's extensions, given to the upstream request: among
+    /// them hyper's record of each field name's original case, which hyper
+    /// keeps in a type of its own and writes from.
+    pub extensions: hyper::http::Extensions,
 }
 
 /// What the transport should deliver to the client. Headers are already
@@ -85,6 +89,9 @@ pub(super) struct ProxiedResponse {
     /// Whether the origin wrote this response, which is then sent as received;
     /// `false` for this proxy's own reply, which gets its own `Date`.
     pub from_origin: bool,
+    /// The origin response's extensions, given to the forwarded response: the
+    /// field names' original case among them.
+    pub extensions: hyper::http::Extensions,
 }
 
 /// The response-side facts of a completed upstream exchange, ready for
@@ -160,6 +167,7 @@ pub(super) async fn exchange(
         body,
         body_done,
         interim,
+        extensions,
     } = req;
 
     let mut upstream_req = match build_upstream_request(
@@ -179,6 +187,7 @@ pub(super) async fn exchange(
         }
     };
 
+    upstream_req.extensions_mut().extend(extensions);
     if let Some(sink) = &interim {
         sink.attach(&mut upstream_req);
     }
@@ -235,6 +244,7 @@ pub(super) async fn exchange(
         .get::<super::upstream_tap::PastEnd>()
         .map_or(0, super::upstream_tap::PastEnd::latest);
     let reason = resp.extensions().get::<hyper::ext::ReasonPhrase>().cloned();
+    let extensions = resp.extensions().clone();
     let resp_ver = format_http_version(resp.version());
 
     // Feed any `Alt-Svc` advertisement (seen on whichever leg served this
@@ -341,6 +351,7 @@ pub(super) async fn exchange(
         body: resp_body,
         reason,
         from_origin: true,
+        extensions,
     }
 }
 
@@ -900,6 +911,7 @@ pub(super) fn error_response(status: u16, body: String) -> ProxiedResponse {
         body: boxed_full(Bytes::from(body)),
         reason: None,
         from_origin: false,
+        extensions: hyper::http::Extensions::new(),
     }
 }
 
@@ -921,6 +933,13 @@ pub(super) fn into_response(proxied: ProxiedResponse) -> hyper::Response<Respons
     // response if building fails (it shouldn't: status + filtered headers are
     // valid). The fallback's own build cannot fail the same way -- its status
     // and header are constants -- so the recursion is one level deep.
+    if let Some(extensions) = resp_builder.extensions_mut() {
+        let mut origin = proxied.extensions;
+        // What was set above is this proxy's reading; the origin's own
+        // extensions go under it, so neither is replaced by the other's copy.
+        origin.extend(std::mem::take(extensions));
+        *extensions = origin;
+    }
     resp_builder.body(proxied.body).unwrap_or_else(|e| {
         error!("failed to build client response: {}", e);
         into_response(error_response(502, "failed to build response".to_string()))
@@ -1390,6 +1409,7 @@ mod tests {
             body: boxed_full(Bytes::new()),
             reason,
             from_origin: true,
+            extensions: hyper::http::Extensions::new(),
         });
         assert_eq!(
             out.extensions()
@@ -1510,6 +1530,7 @@ mod tests {
             body,
             body_done,
             interim: None,
+            extensions: hyper::http::Extensions::new(),
         };
         let abandoned = tokio::time::timeout(
             std::time::Duration::from_millis(200),
@@ -1633,6 +1654,7 @@ mod tests {
             body,
             body_done,
             interim: None,
+            extensions: hyper::http::Extensions::new(),
         };
         let resp = into_response(exchange(req, &shared, Instant::now()).await);
         assert_eq!(resp.status(), 200);
@@ -2024,6 +2046,7 @@ mod tests {
             body,
             body_done,
             interim: None,
+            extensions: hyper::http::Extensions::new(),
         };
         let out = exchange(req, &shared, Instant::now()).await;
         let echoed = out.body.collect().await.unwrap().to_bytes();
@@ -2080,6 +2103,7 @@ mod tests {
             body,
             body_done,
             interim: None,
+            extensions: hyper::http::Extensions::new(),
         };
         let out = exchange(req, &shared, Instant::now()).await;
         assert_eq!(out.status, answered);

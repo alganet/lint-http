@@ -441,6 +441,7 @@ async fn handle_h3_request(
         body,
         body_done: body_done_rx,
         interim: Some(interim),
+        extensions: hyper::http::Extensions::new(),
     };
 
     // An interim response the upstream leg reads is sent as it arrives, ahead
