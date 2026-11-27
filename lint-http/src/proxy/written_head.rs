@@ -335,24 +335,72 @@ fn chunk_size(line: &[u8]) -> Option<u64> {
 pub(super) struct HeadTap<T> {
     inner: T,
     framer: Framer,
+    /// Interim responses the service queued for the client
+    /// ([`super::interim`]), and what of them is taken but not yet written.
+    interim: super::interim::InterimWriter,
+    outbox: Vec<u8>,
+    /// Whether everything hyper wrote has been flushed, so octets written
+    /// from the read side cannot land inside something of hyper's.
+    flushed: bool,
 }
 
 impl<T> HeadTap<T> {
-    pub(super) fn new(inner: T, heads: WrittenHeads) -> Self {
+    pub(super) fn new(
+        inner: T,
+        heads: WrittenHeads,
+        interim: super::interim::InterimWriter,
+    ) -> Self {
         Self {
             inner,
             framer: Framer::new(heads),
+            interim,
+            outbox: Vec::new(),
+            flushed: true,
         }
     }
 }
 
-impl<T: AsyncRead + Unpin> AsyncRead for HeadTap<T> {
+impl<T: AsyncWrite + Unpin> HeadTap<T> {
+    /// Write the interim responses queued so far. `Ready(Ok)` once nothing is
+    /// left, `Pending` while the connection takes no more.
+    fn write_interim(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let queued = self.interim.take(cx.waker());
+        self.outbox.extend_from_slice(&queued);
+        let wrote = !self.outbox.is_empty();
+        while !self.outbox.is_empty() {
+            match Pin::new(&mut self.inner).poll_write(cx, &self.outbox) {
+                Poll::Ready(Ok(0)) => return Poll::Ready(Err(io::ErrorKind::WriteZero.into())),
+                Poll::Ready(Ok(n)) => {
+                    self.outbox.drain(..n);
+                }
+                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+        if wrote {
+            // A TLS stream holds records until flushed; an interim response
+            // that waits there has not been sent early.
+            return Pin::new(&mut self.inner).poll_flush(cx);
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl<T: AsyncRead + AsyncWrite + Unpin> AsyncRead for HeadTap<T> {
     fn poll_read(
         self: Pin<&mut Self>,
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         let this = self.get_mut();
+        // hyper polls for reads while the service awaits the origin, which is
+        // when an interim response is due; it is written only once hyper's
+        // own octets are flushed.
+        if this.flushed {
+            if let Poll::Ready(Err(e)) = this.write_interim(cx) {
+                return Poll::Ready(Err(e));
+            }
+        }
         let before = buf.filled().len();
         let polled = Pin::new(&mut this.inner).poll_read(cx, buf);
         if let Poll::Ready(Ok(())) = polled {
@@ -368,11 +416,19 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for HeadTap<T> {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.get_mut().inner).poll_write(cx, buf)
+        let this = self.get_mut();
+        // Every interim response goes out ahead of anything hyper writes.
+        std::task::ready!(this.write_interim(cx))?;
+        this.flushed = false;
+        Pin::new(&mut this.inner).poll_write(cx, buf)
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.get_mut().inner).poll_flush(cx)
+        let this = self.get_mut();
+        std::task::ready!(this.write_interim(cx))?;
+        std::task::ready!(Pin::new(&mut this.inner).poll_flush(cx))?;
+        this.flushed = true;
+        Poll::Ready(Ok(()))
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
@@ -384,7 +440,10 @@ impl<T: AsyncWrite + Unpin> AsyncWrite for HeadTap<T> {
         cx: &mut Context<'_>,
         bufs: &[io::IoSlice<'_>],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.get_mut().inner).poll_write_vectored(cx, bufs)
+        let this = self.get_mut();
+        std::task::ready!(this.write_interim(cx))?;
+        this.flushed = false;
+        Pin::new(&mut this.inner).poll_write_vectored(cx, bufs)
     }
 
     fn is_write_vectored(&self) -> bool {

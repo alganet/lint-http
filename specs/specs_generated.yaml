@@ -14597,6 +14597,8 @@ sources:
       line: 11
     - file: lint-http-rules/src/violations/status.rs
       line: 1542
+    - file: lint-http/src/proxy/interim.rs
+      line: 34
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -14968,7 +14970,7 @@ sources:
     snippet: A proxy MUST forward 1xx responses unless the proxy itself requested the generation of the 1xx response.
     cited_by:
     - file: lint-http/src/proxy/interim.rs
-      line: 25
+      line: 33
   - label: location
     section: § 15.4
     snippet: A client SHOULD detect and intervene in cyclical redirections (i.e., "infinite" redirection loops).

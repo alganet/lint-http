@@ -685,10 +685,14 @@ async fn serve_connection(
     // parser removes before the service sees the request.
     let heads = written_head::WrittenHeads::default();
     let written = heads.clone();
+    // Interim responses owed an HTTP/1.1 client, written beneath hyper.
+    let interim = interim::InterimWriter::default();
+    let owed = interim.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
-        let req = written.credit(req);
+        let mut req = written.credit(req);
+        req.extensions_mut().insert(owed.clone());
         let fut: ServiceFuture = Box::pin(async move {
             handle_request(
                 req,
@@ -702,7 +706,7 @@ async fn serve_connection(
         fut
     });
 
-    let io = TokioIo::new(written_head::HeadTap::new(stream, heads));
+    let io = TokioIo::new(written_head::HeadTap::new(stream, heads, interim));
     let conn = builder.serve_connection_with_upgrades(io, service);
     tokio::pin!(conn);
     tokio::select! {

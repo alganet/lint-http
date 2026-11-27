@@ -625,6 +625,24 @@ where
         }
     }
 
+    // An HTTP/1.1 client is written its interim responses beneath hyper
+    // (see `super::interim`). Not an HTTP/1.0 one, which defined no 1xx, nor
+    // an HTTP/2 one, whose server exposes no way to send one. A `100` that
+    // answers the client's own `Expect: 100-continue` is hyper's to send, and
+    // it sends it when the body is first read, so the origin's is not sent a
+    // second time.
+    let writer = (req.version() == hyper::Version::HTTP_11)
+        .then(|| {
+            req.extensions()
+                .get::<super::interim::InterimWriter>()
+                .cloned()
+        })
+        .flatten();
+    let expects_continue = req
+        .headers()
+        .get(hyper::header::EXPECT)
+        .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"100-continue"));
+
     // Non-WebSocket: tee the request body — forward it to the upstream while
     // capturing a bounded prefix. The transaction is committed at the response
     // stream-end inside `exchange`, joining both captured halves.
@@ -635,15 +653,43 @@ where
         .boxed_unsync();
     let (body, body_done_rx) = tee_body::tee(inner, prefix_cap);
 
+    let Some(writer) = writer else {
+        let pr = ProxiedRequest {
+            facts,
+            uri,
+            body,
+            body_done: body_done_rx,
+            interim: None,
+        };
+        let proxied = exchange(pr, &shared, started).await;
+        return Ok(super::exchange::into_response(proxied));
+    };
+    let (sink, mut owed) = super::interim::InterimSink::channel();
     let pr = ProxiedRequest {
         facts,
         uri,
         body,
         body_done: body_done_rx,
-        interim: None,
+        interim: Some(sink),
     };
-
-    let proxied = exchange(pr, &shared, started).await;
+    let exchanged = exchange(pr, &shared, started);
+    tokio::pin!(exchanged);
+    let forward = |status: hyper::StatusCode, fields: &hyper::HeaderMap| {
+        if !(expects_continue && status == hyper::StatusCode::CONTINUE) {
+            writer.push(status, fields);
+        }
+    };
+    let proxied = loop {
+        tokio::select! {
+            biased;
+            proxied = &mut exchanged => break proxied,
+            Some((status, fields)) = owed.recv() => forward(status, &fields),
+        }
+    };
+    // Any that arrived beside the final response still precede it.
+    while let Ok((status, fields)) = owed.try_recv() {
+        forward(status, &fields);
+    }
 
     Ok(super::exchange::into_response(proxied))
 }

@@ -410,3 +410,106 @@ async fn a_malformed_tunnel_target_is_reported_against_the_client() -> anyhow::R
     handle.abort();
     Ok(())
 }
+
+/// Inside an intercepted tunnel the client's connection is TLS, and an
+/// interim response written beneath hyper has to be flushed through it to be
+/// early: the origin's `103` reaches the client before the origin has sent
+/// its final response.
+#[tokio::test]
+async fn an_interim_response_crosses_an_intercepted_tunnel_early() -> anyhow::Result<()> {
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, ServerName};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    const HOLD: Duration = Duration::from_millis(500);
+    let mut temp = TempFiles::new();
+    let (origin_tls, origin_ca) = common::localhost_tls(&mut temp).await?;
+    let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(origin_tls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((sock, _)) = listener.accept().await {
+            let acceptor = acceptor.clone();
+            tokio::spawn(async move {
+                let Ok(mut tls) = acceptor.accept(sock).await else {
+                    return;
+                };
+                let mut head = Vec::new();
+                let mut buf = [0u8; 4096];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match tls.read(&mut buf).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => head.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let _ = tls
+                    .write_all(b"HTTP/1.1 103 Early Hints\r\nLink: </s.css>; rel=preload\r\n\r\n")
+                    .await;
+                let _ = tls.flush().await;
+                sleep(HOLD).await;
+                let _ = tls
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                    .await;
+                let _ = tls.flush().await;
+            });
+        }
+    });
+
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
+    let cert_path = common::ca_cert_path(&cfg);
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let mut stream = tokio::net::TcpStream::connect(proxy).await?;
+    stream
+        .write_all(
+            format!("CONNECT localhost:{port} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n")
+                .as_bytes(),
+        )
+        .await?;
+    let mut reply = Vec::new();
+    let mut tmp = [0u8; 1024];
+    while !reply.windows(4).any(|w| w == b"\r\n\r\n") {
+        let n = timeout(Duration::from_secs(3), stream.read(&mut tmp)).await??;
+        anyhow::ensure!(n > 0, "EOF before the CONNECT reply");
+        reply.extend_from_slice(&tmp[..n]);
+    }
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(
+        CertificateDer::pem_file_iter(&cert_path)?.collect::<Result<Vec<_>, _>>()?,
+    );
+    let client_cfg = rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let mut tls = TlsConnector::from(std::sync::Arc::new(client_cfg))
+        .connect(ServerName::try_from("localhost")?, stream)
+        .await?;
+    tls.write_all(format!("GET /p HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
+        .await?;
+
+    let mut got = Vec::new();
+    let early = timeout(HOLD / 2, async {
+        while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = tls.read(&mut tmp).await?;
+            anyhow::ensure!(n > 0, "EOF");
+            got.extend_from_slice(&tmp[..n]);
+        }
+        Ok(())
+    })
+    .await;
+    let text = String::from_utf8_lossy(&got).to_string();
+    assert!(
+        matches!(early, Ok(Ok(()))),
+        "no head within {:?}: {text}",
+        HOLD / 2
+    );
+    assert!(text.starts_with("HTTP/1.1 103 Early Hints\r\n"), "{text}");
+    assert!(
+        !text.contains(" 200 "),
+        "the final response is not yet sent: {text}"
+    );
+
+    handle.abort();
+    let _ = handle.await;
+    Ok(())
+}
