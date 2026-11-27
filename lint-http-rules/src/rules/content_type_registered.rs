@@ -76,7 +76,7 @@ allowed = []
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Content-Type` naming a media type that the IANA Media Types registry does not hold, in a request or in a response.\n\n**A response's JavaScript is asked its name first.** HTML §4.12.1.2 has a server label a JavaScript resource `text/javascript` and with no other JavaScript MIME type, so a response labelled `application/javascript`, `application/x-javascript` or any other name MIME Sniffing counts as JavaScript is `javascript_media_type_obsolete`, registered or not, and is not asked of the registry. Every browser runs such a response as a script all the same, and the finding says so. A request's type is not asked this, since the sentence is addressed to servers.\n\n**A media range is not asked.** A wildcard such as `*/*` names a set of media types, not one the registry could hold, and that the label is a range is `content_type_valid`'s `media_type_wildcard_forbidden`.\n\n**The registry is the check.** RFC 9110 §8.3.1 says media types *ought to* be registered, and this crate carries a snapshot of the registry to ask, beside IANA's list of provisional standards-tree registrations: RFC 6838 §5.2.1 publishes a type a standards body is still developing there, and it is registered until abandoned. `application/reports+json`, which the Reporting API has a browser send, is one. It used to ask a short list in its configuration instead, which reported every registered type the list left out — `application/pdf`, `text/markdown`, `multipart/mixed` — as unregistered.\n\n**`allowed` adds to the registry.** A deployment that knowingly uses a type nobody registered, such as `application/x-protobuf`, names it there, and the rule stops reporting it. It never narrows: a registered type the deployment does not serve is not what this entry is about. Entries may be exact (`text/plain`), a type wildcard (`image/*`), `*/*`, or a structured syntax suffix (`+json`, matching `application/vnd.example+json` but not `application/json` or `text/notjson`). The wildcard and suffix forms are conveniences of this configuration, not media-type syntax. Comparisons are case-insensitive.\n\n**The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are."
+        "Reports a `Content-Type` naming a media type that the IANA Media Types registry does not hold, in a request or in a response.\n\n**A response's JavaScript is asked its name first.** HTML §4.12.1.2 has a server label a JavaScript resource `text/javascript` and with no other JavaScript MIME type, so a response labelled `application/javascript`, `application/x-javascript` or any other name MIME Sniffing counts as JavaScript is `javascript_media_type_obsolete`, registered or not, and is not asked of the registry. Every browser runs such a response as a script all the same, and the finding says so. A request's type is not asked this, since the sentence is addressed to servers.\n\n**A media range is not asked.** A wildcard such as `*/*` names a set of media types, not one the registry could hold, and that the label is a range is `content_type_valid`'s `media_type_wildcard_forbidden`.\n\n**The registry is the check.** RFC 9110 §8.3.1 says media types *ought to* be registered, and this crate carries a snapshot of the registry to ask, beside IANA's list of provisional standards-tree registrations: RFC 6838 §5.2.1 publishes a type a standards body is still developing there, and it is registered until abandoned. `application/reports+json`, which the Reporting API has a browser send, is one. It used to ask a short list in its configuration instead, which reported every registered type the list left out — `application/pdf`, `text/markdown`, `multipart/mixed` — as unregistered.\n\n**`allowed` adds to the registry.** A deployment that knowingly uses a type nobody registered, such as `application/x-protobuf`, names it there, and the rule stops reporting it. It never narrows: a registered type the deployment does not serve is not what this entry is about. Entries may be exact (`text/plain`), a type wildcard (`image/*`), `*/*`, or a structured syntax suffix (`+json`, matching `application/vnd.example+json` but not `application/json` or `text/notjson`). The wildcard and suffix forms are conveniences of this configuration, not media-type syntax. Comparisons are case-insensitive.\n\n**The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are.\n\n**Four types HTML templates are told so.** HTML's IANA chapter writes a registration template for `text/event-stream`, `text/ping`, `application/speculationrules+json` and `application/microdata+json`, which the registry has not entered. Each is still outside the registry and still reported, and its finding names the section that says what the content is, in place of saying that nothing does."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -266,14 +266,32 @@ impl Rule for ContentTypeRegistered {
                 // `text/javascript`'s template, so the cost below would be false
                 // of it, and the repair is the type the aliases stand for.
                 // cite(RFC 9239 § 2): "The most widely supported media type in use is text/javascript; all others are considered historical and obsolete aliases of text/javascript."
+                //
+                // HTML speaks for four more. Its IANA chapter writes a
+                // registration template for each, "submitted to the IESG for
+                // review, approval, and registration with IANA", and the
+                // registry has not entered them: a server-sent events stream, a
+                // hyperlink-auditing ping, a speculation rule set and a
+                // microdata document. A recipient implementing HTML has the
+                // template telling it what the content is, and there is no
+                // other name for the sender to write.
+                // cite(HTML IANA § 17.7): "This registration is for community review and will be submitted to the IESG for review, approval, and registration with IANA."
                 let cost = if crate::helpers::media_type::is_javascript(&parsed) {
                     "RFC 9239 counts it among the historical and obsolete aliases of \
                      text/javascript, whose registration says what the content is: write \
                      text/javascript"
+                        .to_string()
+                } else if let Some(section) = html_registration_template(&full) {
+                    format!(
+                        "HTML § {section} writes its registration template, which the registry \
+                         has not entered, so a recipient implementing HTML knows what the content \
+                         is, and there is no other name to write"
+                    )
                 } else {
                     "a recipient that does not already know the type has no registration telling \
                      it what the content is, so it breaks nothing only between parties that agree \
                      on it"
+                        .to_string()
                 };
                 Some(ctx.by(party).report_with(
                     &MEDIA_TYPE_UNREGISTERED,
@@ -321,6 +339,18 @@ impl Rule for ContentTypeRegistered {
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &ContentTypeRegistered;
+
+/// The section of HTML's IANA chapter that writes `full`'s registration
+/// template, for the types it defines that the registry does not hold.
+fn html_registration_template(full: &str) -> Option<&'static str> {
+    match full {
+        "text/ping" => Some("17.4"),
+        "application/microdata+json" => Some("17.5"),
+        "application/speculationrules+json" => Some("17.6"),
+        "text/event-stream" => Some("17.7"),
+        _ => None,
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -419,6 +449,70 @@ mod tests {
             "{}",
             found.message
         );
+    }
+
+    /// A type HTML writes a registration template for, which the registry
+    /// has not entered, is told so and not that no registration says what it
+    /// is: a server-sent events stream in a response, a ping in a request. A
+    /// type no document templates keeps the generic cost.
+    #[rstest]
+    #[case(false, "text/event-stream", Some("17.7"))]
+    #[case(false, "application/speculationrules+json", Some("17.6"))]
+    #[case(false, "application/microdata+json", Some("17.5"))]
+    #[case(true, "text/ping", Some("17.4"))]
+    #[case(false, "Text/Event-Stream; charset=utf-8", Some("17.7"))]
+    #[case(false, "text/x-component", None)]
+    fn a_type_html_templates_names_its_template(
+        #[case] request: bool,
+        #[case] media_type: &str,
+        #[case] section: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = crate::test_helpers::make_headers_from_pairs(&[("content-type", media_type)]);
+        if request {
+            tx.request.headers = headers;
+        } else {
+            tx.response.as_mut().expect("a response").headers = headers;
+        }
+        // The registry alone: `make_cfg`'s `+json` would silence two of these.
+        let mut cfg = crate::config::Config::default();
+        cfg.rules.insert(
+            "content_type_registered".into(),
+            toml::Value::Table({
+                let mut t = toml::map::Map::new();
+                t.insert("enabled".into(), toml::Value::Boolean(true));
+                t
+            }),
+        );
+        let found = crate::test_helpers::run_rule(
+            &ContentTypeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "media_type_unregistered");
+        match section {
+            Some(sec) => {
+                assert!(
+                    found
+                        .message
+                        .contains(&format!("HTML § {sec} writes its registration template")),
+                    "{}",
+                    found.message
+                );
+                assert!(
+                    !found.message.contains("no registration"),
+                    "{}",
+                    found.message
+                );
+            }
+            None => assert!(
+                found.message.contains("no registration"),
+                "{}",
+                found.message
+            ),
+        }
     }
 
     /// A response labelling JavaScript with any JavaScript MIME type but
