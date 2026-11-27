@@ -842,3 +842,89 @@ async fn h3_request_with_host_header_fallback() -> anyhow::Result<()> {
     handle.abort();
     Ok(())
 }
+
+/// An origin's `103 Early Hints` reaches an HTTP/3 client ahead of the final
+/// response, its hop-by-hop fields stripped, as RFC 9110 § 15.2 asks of a
+/// proxy. Each upstream leg used to step over it and hand back only the `200`.
+#[tokio::test]
+async fn h3_client_is_handed_the_origins_interim_response() -> anyhow::Result<()> {
+    use bytes::Buf;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let origin = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let origin_port = origin.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = origin.accept().await {
+            tokio::spawn(async move {
+                let mut head = Vec::new();
+                let mut buf = [0u8; 4096];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match sock.read(&mut buf).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => head.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let _ = sock
+                    .write_all(
+                        b"HTTP/1.1 103 Early Hints\r\n\
+                          Link: </style.css>; rel=preload; as=style\r\n\
+                          Connection: x-hint\r\n\
+                          X-Hint: hop\r\n\r\n\
+                          HTTP/1.1 200 OK\r\n\
+                          Content-Length: 2\r\n\r\nok",
+                    )
+                    .await;
+            });
+        }
+    });
+
+    let mut temp = TempFiles::new();
+    let H3Proxy {
+        handle,
+        h3_addr,
+        cert_path,
+        ..
+    } = start_proxy_with_h3(None, &mut temp).await?;
+    let endpoint = build_h3_client(&cert_path)?;
+
+    let conn = endpoint.connect(h3_addr, "localhost")?.await?;
+    let (mut driver, mut send_request) = h3::client::new(h3_quinn::Connection::new(conn)).await?;
+    let driver_handle = tokio::spawn(async move {
+        futures_util::future::poll_fn(|cx| driver.poll_close(cx)).await;
+    });
+    let req = http::Request::builder()
+        .method("GET")
+        .uri(format!("http://127.0.0.1:{origin_port}/page"))
+        .body(())?;
+    let mut stream = send_request.send_request(req).await?;
+    stream.finish().await?;
+
+    let interim = stream.recv_response().await?;
+    assert_eq!(interim.status(), 103, "the interim response comes first");
+    assert_eq!(
+        interim.headers().get("link").and_then(|v| v.to_str().ok()),
+        Some("</style.css>; rel=preload; as=style")
+    );
+    assert!(
+        interim.headers().get("x-hint").is_none(),
+        "a field its Connection names is hop-by-hop"
+    );
+    let last = stream.recv_response().await?;
+    assert_eq!(last.status(), 200);
+    let mut body = Vec::new();
+    while let Some(mut chunk) = stream.recv_data().await? {
+        while chunk.has_remaining() {
+            let n = chunk.chunk().len();
+            body.extend_from_slice(chunk.chunk());
+            chunk.advance(n);
+        }
+    }
+    assert_eq!(body, b"ok");
+
+    drop(stream);
+    drop(send_request);
+    let _ = driver_handle.await;
+    endpoint.close(0u32.into(), b"done");
+    handle.abort();
+    Ok(())
+}

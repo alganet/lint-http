@@ -63,6 +63,9 @@ pub(super) struct ProxiedRequest {
     /// Resolves with the teed request-body capture (prefix, total length,
     /// trailers) once the body has finished streaming to the upstream.
     pub body_done: oneshot::Receiver<CapturedBody>,
+    /// Where an interim response the upstream leg reads is carried, for a
+    /// client transport that can send one (see [`super::interim`]).
+    pub interim: Option<super::interim::InterimSink>,
 }
 
 /// What the transport should deliver to the client. Headers are already
@@ -156,9 +159,10 @@ pub(super) async fn exchange(
         uri,
         body,
         body_done,
+        interim,
     } = req;
 
-    let upstream_req = match build_upstream_request(
+    let mut upstream_req = match build_upstream_request(
         &facts.method,
         &uri,
         &facts.headers,
@@ -174,6 +178,10 @@ pub(super) async fn exchange(
             return error_response(500, format!("request build error: {}", e));
         }
     };
+
+    if let Some(sink) = &interim {
+        sink.attach(&mut upstream_req);
+    }
 
     let awaiting = AwaitingOrigin {
         shared: shared.clone(),
@@ -1501,6 +1509,7 @@ mod tests {
             uri: format!("http://{addr}/hang").parse().unwrap(),
             body,
             body_done,
+            interim: None,
         };
         let abandoned = tokio::time::timeout(
             std::time::Duration::from_millis(200),
@@ -1623,6 +1632,7 @@ mod tests {
             uri: format!("https://{addr}/").parse().unwrap(),
             body,
             body_done,
+            interim: None,
         };
         let resp = into_response(exchange(req, &shared, Instant::now()).await);
         assert_eq!(resp.status(), 200);
@@ -2013,6 +2023,7 @@ mod tests {
             uri: format!("http://{addr}/line").parse().unwrap(),
             body,
             body_done,
+            interim: None,
         };
         let out = exchange(req, &shared, Instant::now()).await;
         let echoed = out.body.collect().await.unwrap().to_bytes();
@@ -2068,6 +2079,7 @@ mod tests {
             uri: format!("http://{addr}/coded").parse().unwrap(),
             body,
             body_done,
+            interim: None,
         };
         let out = exchange(req, &shared, Instant::now()).await;
         assert_eq!(out.status, answered);

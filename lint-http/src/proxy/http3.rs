@@ -333,6 +333,25 @@ fn emit_h3_protocol_event(
     }
 }
 
+/// Send one interim response to an HTTP/3 client, saying whether the stream
+/// took it.
+async fn send_interim(
+    send: &mut h3::server::RequestStream<h3_quinn::SendStream<bytes::Bytes>, bytes::Bytes>,
+    status: hyper::StatusCode,
+    fields: hyper::HeaderMap,
+) -> bool {
+    let mut head = Response::new(());
+    *head.status_mut() = status;
+    *head.headers_mut() = fields;
+    match send.send_response(head).await {
+        Ok(()) => true,
+        Err(e) => {
+            warn!(error = %e, %status, "HTTP/3 interim response not sent");
+            false
+        }
+    }
+}
+
 /// Process a single HTTP/3 request: collect body, forward upstream via the
 /// shared hyper client, lint the transaction, write captures, and stream the
 /// response back over h3.
@@ -396,6 +415,7 @@ async fn handle_h3_request(
     // captured prefix is bounded by `captures_max_body_bytes` — no 413, no
     // whole-body buffering.
     let (mut send, recv) = stream.split();
+    let (interim, mut interim_rx) = super::interim::InterimSink::channel();
     let prefix_cap = shared.cfg.general.captures_max_body_bytes;
     let (body, body_done_rx) = tee_body::tee(http3_body::boxed(recv), prefix_cap);
 
@@ -420,8 +440,33 @@ async fn handle_h3_request(
         uri,
         body,
         body_done: body_done_rx,
+        interim: Some(interim),
     };
-    let proxied = exchange(pr, &shared, started).await;
+
+    // An interim response the upstream leg reads is sent as it arrives, ahead
+    // of the final one: `h3` writes a HEADERS frame with any status. One that
+    // cannot be sent ends the forwarding of interim responses, not the
+    // exchange, whose record is written when it completes.
+    let exchanged = exchange(pr, &shared, started);
+    tokio::pin!(exchanged);
+    let mut forwarding = true;
+    let proxied = loop {
+        tokio::select! {
+            biased;
+            proxied = &mut exchanged => break proxied,
+            Some((status, fields)) = interim_rx.recv() => {
+                if forwarding {
+                    forwarding = send_interim(&mut send, status, fields).await;
+                }
+            }
+        }
+    };
+    // Any that arrived beside the final response still precede it.
+    while let Ok((status, fields)) = interim_rx.try_recv() {
+        if forwarding {
+            forwarding = send_interim(&mut send, status, fields).await;
+        }
+    }
 
     // Send the response back over HTTP/3. Headers are already hop-by-hop
     // filtered by the exchange core.

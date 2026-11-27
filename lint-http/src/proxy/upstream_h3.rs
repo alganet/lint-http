@@ -347,6 +347,12 @@ impl H3UpstreamClient {
         // Build the https target from the request URI *without consuming* `req`,
         // so it can be handed back for fall-back. The head keeps the origin
         // authority (`:authority`); only the dialed socket comes from the route.
+        // Where an interim response is carried, when the client's transport
+        // can send one; read now, before the request is taken apart.
+        let interim = req
+            .extensions()
+            .get::<super::interim::InterimSink>()
+            .cloned();
         let https_uri = match force_https(req.uri()) {
             Ok(u) => u,
             Err(error) => return Err(pre_request(error, req)),
@@ -448,7 +454,9 @@ impl H3UpstreamClient {
         // `102..=199` and hand back the final response; this leg handed a `103`
         // to the proxy's client as its final response, and read the final
         // response's header section as the `103`'s trailers. The interim
-        // responses are skipped here as they are on the other two legs, and
+        // responses are stepped over for the final one here, as on the other
+        // two legs, and each is offered to the request's interim sink, when
+        // its client's transport can send one (see `super::interim`); and
         // the timeout bounds the whole head, not each interim response, so an
         // origin cannot hold the request open by sending them forever. A `101`
         // is not skipped: HTTP/3 has no such status, and it is recorded so
@@ -461,6 +469,9 @@ impl H3UpstreamClient {
                 let status = head.status();
                 if !status.is_informational() || status == hyper::StatusCode::SWITCHING_PROTOCOLS {
                     return Ok::<_, h3::error::StreamError>(head);
+                }
+                if let Some(sink) = &interim {
+                    sink.offer(status, head.headers());
                 }
             }
         };
@@ -1034,7 +1045,8 @@ mod tests {
     /// whatever its status, so this leg used to hand a `103` to the proxy's
     /// client as its final response (which hyper's HTTP/1.x server answers with
     /// a bare `500`) and record it, with the final response's header section
-    /// read as the `103`'s trailers and its content lost.
+    /// read as the `103`'s trailers and its content lost. Each interim
+    /// response is still carried, in order, to the request's interim sink.
     #[rstest::rstest]
     #[case(&[103])]
     #[case(&[100])]
@@ -1069,11 +1081,13 @@ mod tests {
         let body = http_body_util::Empty::<Bytes>::new()
             .map_err(|e| -> BoxError { match e {} })
             .boxed_unsync();
-        let req = Request::builder()
+        let mut req = Request::builder()
             .method("GET")
             .uri(format!("http://{authority}/x"))
             .body(body)
             .unwrap();
+        let (sink, mut carried) = crate::proxy::interim::InterimSink::channel();
+        sink.attach(&mut req);
 
         let resp = match h3.forward(req, &route, &shared).await {
             Ok(r) => r,
@@ -1087,6 +1101,15 @@ mod tests {
             }
         };
         assert_eq!(resp.status(), 200, "{interim:?} is not the response");
+        // Stepped over, and carried for a client transport that can send it.
+        let mut statuses = Vec::new();
+        while let Ok((status, _)) = carried.try_recv() {
+            statuses.push(status.as_u16());
+        }
+        assert_eq!(
+            statuses, interim,
+            "each interim response is carried, in order"
+        );
         assert!(
             resp.headers().get("link").is_none(),
             "the interim response's fields are not the final one's"
