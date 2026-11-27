@@ -642,6 +642,7 @@ where
     // capturing a bounded prefix. The transaction is committed at the response
     // stream-end inside `exchange`, joining both captured halves.
     let prefix_cap = shared.cfg.general.captures_max_body_bytes;
+    let extensions = req.extensions().clone();
     let inner = req
         .into_body()
         .map_err(|e| -> BoxError { e.into() })
@@ -655,6 +656,7 @@ where
             body,
             body_done: body_done_rx,
             interim: None,
+            extensions,
         };
         let proxied = exchange(pr, &shared, started).await;
         return Ok(super::exchange::into_response(proxied));
@@ -666,6 +668,7 @@ where
         body,
         body_done: body_done_rx,
         interim: Some(sink),
+        extensions,
     };
     let exchanged = exchange(pr, &shared, started);
     tokio::pin!(exchanged);

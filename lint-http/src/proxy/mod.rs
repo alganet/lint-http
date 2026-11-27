@@ -78,9 +78,16 @@ pub(super) fn client_side_builder() -> AutoConnBuilder<TokioExecutor> {
     // hyper's server answers a request of more than 100 field lines with its
     // own 431, before any request exists to record, so the run reported
     // nothing; the origin, which never saw it, might well have accepted it.
+    // A field name keeps the case its client wrote: hyper reads names into a
+    // lowercase `HeaderMap`, and with this it also keeps each name's original
+    // spelling in an extension the upstream request is given (`exchange`), so
+    // an origin is sent `X-Api-Key` where it was sent `x-api-key`. Names are
+    // case-insensitive (RFC 9110 § 5.1); a peer comparing them as written
+    // answered the proxied client differently from the direct one.
     builder
         .http1()
         .auto_date_header(false)
+        .preserve_header_case(true)
         .max_headers(upstream::MAX_FIELD_LINES);
     builder
         .http2()

@@ -308,10 +308,9 @@ origin did not send; the proxy's own replies (an error, its CA certificate)
 carry a `Date` of their own. It does
 drop the hop-by-hop fields §7.6.1 names, replaces `Host` with the target's
 authority, and joins the `cookie` crumbs an HTTP/2 or HTTP/3 client split into
-one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. It
-writes every field name it forwards over HTTP/1.x in lowercase, in both
-directions; names are case-insensitive (RFC 9110 §5.1), so only a peer that
-compares them as written would notice. An origin's interim responses (a `103
+one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. Over
+HTTP/1.x each field name is forwarded in the case its sender wrote, both
+directions; the record still lowercases names, as the capture format says. An origin's interim responses (a `103
 Early Hints`, a `100 Continue`) are forwarded to an HTTP/1.1 or HTTP/3 client as
 they arrive, ahead of the final response, as RFC 9110 §15.2 asks of a proxy; an
 HTTP/1.0 client is sent none, which §15.2 forbids, and an HTTP/2 client is sent

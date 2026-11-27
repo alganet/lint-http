@@ -129,7 +129,11 @@ impl Upstream {
         // message: the client got this proxy's 502 in place of the origin's
         // answer. No HTTP document bounds the count, browsers set none, and
         // the field section stays bounded in size by the parser's buffer.
+        // The client half of the listener's `preserve_header_case`: a request
+        // carrying its client's spelling of each name is written with it, and
+        // a response's spelling is kept for the forwarded response.
         let client = LegacyClient::builder(TokioExecutor::new())
+            .http1_preserve_header_case(true)
             .http1_max_headers(MAX_FIELD_LINES)
             .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS)
             .build(super::upstream_tap::TapConnector(https));
