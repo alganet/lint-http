@@ -174,18 +174,17 @@ async fn connect_passthrough_upstream_unavailable() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// With TLS interception off a `CONNECT` still opens its tunnel, relayed
+/// opaque as the configuration documents; it used to be refused `405`.
 #[tokio::test]
-async fn connect_without_tls_returns_405() -> anyhow::Result<()> {
-    // Start proxy with TLS disabled
+async fn connect_without_tls_opens_the_tunnel() -> anyhow::Result<()> {
     let mut cfg = Config::default();
     cfg.tls.enabled = false;
     let mut temp = TempFiles::new();
     let (handle, addr, _cap_path) = start_run_proxy_and_wait(cfg.clone(), &mut temp).await?;
 
-    // CONNECT and read response
     let res = do_connect_and_get_response(addr, "example.com", 12345).await?;
-    assert!(res.starts_with("HTTP/1.1 405"));
-    assert!(res.contains("CONNECT not supported (TLS disabled)"));
+    assert!(res.starts_with("HTTP/1.1 200"), "{res}");
 
     handle.abort();
     let _ = handle.await;
