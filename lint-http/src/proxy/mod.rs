@@ -12,6 +12,7 @@ mod hop_by_hop;
 mod http;
 mod http3;
 mod http3_body;
+mod interim;
 mod pipeline;
 mod stream;
 mod tee_body;

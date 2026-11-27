@@ -640,6 +640,7 @@ where
         uri,
         body,
         body_done: body_done_rx,
+        interim: None,
     };
 
     let proxied = exchange(pr, &shared, started).await;
