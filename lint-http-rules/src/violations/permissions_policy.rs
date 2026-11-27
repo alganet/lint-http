@@ -48,7 +48,11 @@ pub const PERMISSIONS_POLICY_5_2: SpecRef = SpecRef {
 defects! {
     /// A Member Value that parses as a Structured Field and is none of the four
     /// shapes an allowlist may take: `geolocation=SELF`, `camera=?1`,
-    /// `payment=3`, `fullscreen=:YWJj:`, or a bare `geolocation` with no value.
+    /// `payment=3`, `fullscreen=:YWJj:`, a bare `geolocation` with no value,
+    /// or a String holding no permissions-source-expression, as
+    /// `geolocation=""` and `geolocation="data:///bad-origin"` — § 5.2's
+    /// String form is "a String containing the ASCII
+    /// permissions-source-expression", not any String.
     ///
     /// **One entry, because § 5.2 refuses them in one sentence and with one
     /// outcome.** Its list of permitted Member Values is closed — a String, the
