@@ -12,7 +12,7 @@
 //! well-formed when it was sent" wants the second one, and saying `HTTP-date`
 //! where it means `IMF-fixdate` is how a check ends up unable to fail.
 
-use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Timelike, Utc};
 
 /// Parse an HTTP-date string into a `chrono::DateTime<Utc>`.
 ///
@@ -49,8 +49,9 @@ enum Production {
 /// second `Sat, 31 Dec 2016 23:59:60 GMT` were refused — and every field that
 /// carries a date reported both as deriving from no `HTTP-date`, and every
 /// comparison that needed their instant went quiet. The layout is the one the
-/// dependency read (fixed offsets, the exact capitalisation, an RFC 850
-/// two-digit year below 70 in the 2000s), and the bounds are the documents'.
+/// dependency read (fixed offsets, the exact capitalisation), the bounds are
+/// the documents', and an RFC 850 two-digit year is § 5.6.7's window rather
+/// than the dependency's fixed pivot (see `rfc850_parts`).
 ///
 /// The value is refused outright when it carries an octet at or above %x80,
 /// and only then trimmed, in that order: trimming first would remove an
@@ -261,10 +262,20 @@ fn imf_fixdate_parts(b: &[u8]) -> Option<Parts> {
 
 /// `Sunday, 06-Nov-94 08:49:37 GMT`
 ///
-/// The two-digit year is read below 70 as the 2000s and from 70 as the 1900s,
-/// a fixed pivot. § 5.6.7 asks for a sliding one — a year more than fifty in
-/// the future is the most recent past year with those digits — which needs an
-/// instant to measure from that no caller of this function hands over.
+/// The two-digit year is read through § 5.6.7's window: the latest year ending
+/// in those digits that is not more than fifty years after the instant the
+/// message was received (see `year_rule`), or by § 5.1.1's fixed rule inside
+/// a cookie's `Expires`.
+///
+/// **It was a fixed pivot at 70**, below it the 2000s and from it the 1900s,
+/// because no caller handed over an instant to measure from. At a 2026 stamp
+/// the two readings part for 70 to 76, and the band widens a year each year:
+/// `Friday, 26-Sep-70` names the weekday 26 September 2070 falls on, the pivot
+/// read 1970, and the sender's verdict called a correct date's day name
+/// conflicting while the recipient's reader refused it, so every comparison
+/// needing its instant went quiet. The epoch idiom `Thursday, 01-Jan-70` is in
+/// that band too, and § 5.6.7 reads it as 2070.
+// cite(RFC 9110 § 5.6.7): "Recipients of a timestamp value in rfc850-date format, which uses a two-digit year, MUST interpret a timestamp that appears to be more than 50 years in the future as representing the most recent year in the past that had the same last two digits."
 fn rfc850_parts(b: &[u8]) -> Option<Parts> {
     let comma = b.iter().position(|&c| c == b',')?;
     let (name, rest) = b.split_at(comma);
@@ -275,13 +286,116 @@ fn rfc850_parts(b: &[u8]) -> Option<Parts> {
         return None;
     };
     let yy = digits(&[*y1, *y2])?;
+    let (month, day, time) = (
+        month(&[*m1, *m2, *m3])?,
+        digits(&[*d1, *d2])?,
+        time_of_day(time)?,
+    );
     Some(Parts {
         written: weekday(&DAY_NAMES_LONG, name)?,
-        year: if yy < 70 { 2000 + yy } else { 1900 + yy },
-        month: month(&[*m1, *m2, *m3])?,
-        day: digits(&[*d1, *d2])?,
-        time: time_of_day(time)?,
+        year: match year_rule() {
+            YearRule::Window(at) => windowed_year(yy, (month, day, time), at),
+            YearRule::Cookie => cookie_year(yy),
+        },
+        month,
+        day,
+        time,
     })
+}
+
+/// The year § 5.6.7's window gives a two-digit `yy`, the rest of the date
+/// being `rest`, for a message received at `at`.
+///
+/// "More than 50 years in the future" is asked of the whole timestamp, not of
+/// the year alone, so the comparison is of (year, month, day, time) against
+/// the instant fifty years on: `26-Sep-76 10:00:00` received at
+/// 2026-09-26T10:00:00Z is exactly fifty years ahead and is 2076, and one
+/// second later it is 1976. A tuple and not an instant, because the year
+/// fifty years on may have no 29 February.
+fn windowed_year(yy: u32, rest: (u32, u32, (u32, u32, u32)), at: DateTime<Utc>) -> u32 {
+    let limit = (
+        u32::try_from(at.year()).unwrap_or(0) + 50,
+        at.month(),
+        at.day(),
+        (at.hour(), at.minute(), at.second()),
+    );
+    let century = limit.0 - limit.0 % 100;
+    let mut year = century + yy;
+    while year >= 100 && (year, rest.0, rest.1, rest.2) > limit {
+        year -= 100;
+    }
+    year
+}
+
+/// The year RFC 6265 § 5.1.1 gives a two-digit cookie year: 70 to 99 in the
+/// 1900s, 0 to 69 in the 2000s, whenever the cookie is read.
+///
+/// A cookie date is not an `HTTP-date` -- `expires-av` is `sane-cookie-date`,
+/// and a user agent reads it by § 5.1.1's own algorithm -- so § 5.6.7's
+/// window is not its rule. Read through the window, the epoch-deletion idiom
+/// `Thursday, 01-Jan-70` became 2070, a Wednesday, and the cookie rule told a
+/// sender to write a date sixty years from the one every user agent reads.
+// cite(RFC 6265 § 5.1.1): "If the year-value is greater than or equal to 70 and less than or equal to 99, increment the year-value by 1900."
+// cite(RFC 6265 § 5.1.1): "If the year-value is greater than or equal to 0 and less than or equal to 69, increment the year-value by 2000."
+fn cookie_year(yy: u32) -> u32 {
+    if yy < 70 {
+        2000 + yy
+    } else {
+        1900 + yy
+    }
+}
+
+/// Which rule turns a two-digit year into a year.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum YearRule {
+    /// § 5.6.7's window, from the instant the message was received.
+    Window(DateTime<Utc>),
+    /// RFC 6265 § 5.1.1's, for a cookie's `Expires`.
+    Cookie,
+}
+
+thread_local! {
+    static YEAR_RULE: std::cell::Cell<Option<YearRule>> = const { std::cell::Cell::new(None) };
+}
+
+/// The rule the date being read takes its two-digit year by.
+///
+/// **Scoped and not a parameter**, because every reader of every date field
+/// reaches the one place it is needed, `rfc850_parts`, and what it needs is
+/// one fact about the message, or the attribute, being read: threading it
+/// would have changed some hundred call sites to pass the same value. The
+/// engine sets each record's stamp with [`as_received_at`], and the cookie
+/// rule sets § 5.1.1's around an `Expires` with [`as_cookie_date`]. A caller
+/// outside either scope is reading a message now, so the present is its
+/// recipient's instant.
+fn year_rule() -> YearRule {
+    YEAR_RULE
+        .with(std::cell::Cell::get)
+        .unwrap_or_else(|| YearRule::Window(Utc::now()))
+}
+
+/// Run `f` with `rule` in scope, and restore the previous one afterwards, a
+/// panic in `f` included.
+fn with_year_rule<T>(rule: YearRule, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<YearRule>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            YEAR_RULE.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(YEAR_RULE.with(|cell| cell.replace(Some(rule))));
+    f()
+}
+
+/// Run `f` reading every date as a message received at `at`.
+pub fn as_received_at<T>(at: DateTime<Utc>, f: impl FnOnce() -> T) -> T {
+    with_year_rule(YearRule::Window(at), f)
+}
+
+/// Run `f` reading every date as a cookie's `Expires`, whose two-digit year
+/// RFC 6265 § 5.1.1 fixes rather than windows.
+pub fn as_cookie_date<T>(f: impl FnOnce() -> T) -> T {
+    with_year_rule(YearRule::Cookie, f)
 }
 
 /// `Sun Nov  6 08:49:37 1994`, whose day is two digits or a space and one.
@@ -912,6 +1026,94 @@ pub fn check_rfc1123_date_before_1900(s: &str) -> Option<Result<(), HttpDateDefe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn stamp(s: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    }
+
+    /// § 5.6.7's window, measured from the instant the message was received:
+    /// a two-digit year is the latest year with those digits not more than
+    /// fifty years after it, asked of the whole timestamp. Each value names
+    /// the weekday of the year it should read as, so a wrong century also
+    /// shows as a day name the date does not fall on.
+    #[rstest::rstest]
+    #[case::forty_four_years_ahead("Friday, 26-Sep-70 10:00:00 GMT", 2070)]
+    #[case::forty_eight_years_ahead("Wednesday, 26-Sep-74 10:00:00 GMT", 2074)]
+    #[case::exactly_fifty_years_ahead("Saturday, 26-Sep-76 10:00:00 GMT", 2076)]
+    #[case::one_second_past_fifty("Sunday, 26-Sep-76 10:00:01 GMT", 1976)]
+    #[case::the_specification_example("Sunday, 06-Nov-94 08:49:37 GMT", 1994)]
+    #[case::ninety_nine("Friday, 01-Jan-99 00:00:00 GMT", 1999)]
+    #[case::sixty_nine("Tuesday, 31-Dec-69 00:00:00 GMT", 2069)]
+    fn a_two_digit_year_is_read_through_the_window(#[case] value: &str, #[case] year: i32) {
+        as_received_at(stamp("2026-09-26T10:00:00Z"), || {
+            let at = parse_http_date_to_datetime(value).expect("a date naming its own weekday");
+            assert_eq!(at.year(), year, "{value}");
+            assert_eq!(
+                check_imf_fixdate(value),
+                Err(HttpDateDefect::ObsoleteFormat),
+                "{value}"
+            );
+        });
+    }
+
+    /// The epoch idiom is the window's sharpest case: received in 2019 it is
+    /// 1970 and names its weekday, received in 2026 it is 2070, which falls on
+    /// a Wednesday. The verdict follows the instant, and the instant is the
+    /// message's, not the moment it is read.
+    #[test]
+    fn the_epoch_idiom_reads_by_when_it_was_received() {
+        let epoch = "Thursday, 01-Jan-70 00:00:00 GMT";
+        as_received_at(stamp("2019-01-01T00:00:00Z"), || {
+            assert_eq!(
+                check_imf_fixdate(epoch),
+                Err(HttpDateDefect::ObsoleteFormat)
+            );
+            assert_eq!(parse_http_date_to_datetime(epoch).unwrap().year(), 1970);
+        });
+        as_received_at(stamp("2026-09-26T10:00:00Z"), || {
+            assert_eq!(
+                check_imf_fixdate(epoch),
+                Err(HttpDateDefect::DayNameConflicting)
+            );
+            assert!(!is_valid_http_date(epoch));
+        });
+    }
+
+    /// A cookie's two-digit year is § 5.1.1's, not the window's, whenever it
+    /// is read: the epoch idiom is 1970 and names its weekday, inside an
+    /// engine scope stamped in 2026 too.
+    #[test]
+    fn a_cookie_year_is_read_by_the_cookie_rule() {
+        let epoch = "Thursday, 01-Jan-70 00:00:00 GMT";
+        as_received_at(stamp("2026-09-26T10:00:00Z"), || {
+            as_cookie_date(|| {
+                assert_eq!(
+                    check_imf_fixdate(epoch),
+                    Err(HttpDateDefect::ObsoleteFormat)
+                );
+                assert_eq!(parse_http_date_to_datetime(epoch).unwrap().year(), 1970);
+            });
+            assert_eq!(
+                check_imf_fixdate(epoch),
+                Err(HttpDateDefect::DayNameConflicting)
+            );
+        });
+    }
+
+    /// The scope ends with the call, a panic inside it included, so a rule
+    /// that panics on one record does not leave its stamp to the next.
+    #[test]
+    fn the_received_instant_is_restored_after_a_panic() {
+        let outer = stamp("2019-01-01T00:00:00Z");
+        as_received_at(outer, || {
+            let caught = std::panic::catch_unwind(|| {
+                as_received_at(stamp("2026-09-26T10:00:00Z"), || panic!("a rule panicked"))
+            });
+            assert!(caught.is_err());
+            assert_eq!(year_rule(), YearRule::Window(outer));
+        });
+        assert_eq!(YEAR_RULE.with(std::cell::Cell::get), None);
+    }
 
     /// The first place a value leaves `IMF-fixdate`, for the shapes the
     /// counted wire writes (`UTC`, an ISO date, a trailing `; length=1`, a

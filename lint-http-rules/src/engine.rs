@@ -260,10 +260,18 @@ impl PreparedEngine {
 
             let ctx = crate::rules::RuleContext::new(&prepared.resolved)
                 .with_violations(rule, &prepared.violations);
+            // Every date this rule reads is read as received when the record
+            // was: § 5.6.7 measures a two-digit year's window from the
+            // recipient's present, and for a record that is its stamp, not the
+            // moment a capture file happens to be linted.
             let found = self.contained(
                 rule.id(),
                 || tx.id.to_string(),
-                || ctx.reported(rule.findings(tx, history, &ctx)),
+                || {
+                    crate::http_date::as_received_at(tx.timestamp, || {
+                        ctx.reported(rule.findings(tx, history, &ctx))
+                    })
+                },
             );
 
             // **`needs_response` is a claim about a rule and the argument above
@@ -649,6 +657,34 @@ mod tests {
 
         assert!(v.iter().any(|x| x.rule == "cache_control_present"));
         assert!(v.iter().any(|x| x.rule == "etag_or_last_modified_present"));
+    }
+
+    /// A record's dates are read as received at its stamp: the same RFC 850
+    /// `Expires` is 2070 and obsolete on a record stamped in 2026, and 1970
+    /// with the wrong weekday on one stamped in 2019, whenever either is
+    /// linted.
+    #[test]
+    fn a_records_dates_are_read_as_received_at_its_stamp() {
+        let state = crate::state::StateStore::new(300, 10);
+        let cfg = make_test_config_with_enabled_rules(&["expires_date_syntax"]);
+        let ids = |stamped: &str| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(
+                200,
+                &[("expires", "Friday, 26-Sep-70 10:00:00 GMT")],
+            );
+            tx.timestamp = chrono::DateTime::parse_from_rfc3339(stamped)
+                .unwrap()
+                .with_timezone(&chrono::Utc);
+            lint_transaction(&tx, &cfg, &state)
+                .into_iter()
+                .map(|v| v.violation)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids("2026-09-26T10:00:00Z"), ["http_date_obsolete"]);
+        assert_eq!(
+            ids("2019-01-01T00:00:00Z"),
+            ["http_date_day_name_conflicting"]
+        );
     }
 
     #[test]
