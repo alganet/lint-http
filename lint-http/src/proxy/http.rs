@@ -1699,6 +1699,110 @@ mod tests {
         Ok(())
     }
 
+    /// A TLS origin offering HTTP/2 and HTTP/1.1 that reports, per request,
+    /// the version it was asked in and the `Transfer-Encoding` it was sent.
+    async fn version_reporting_tls_origin(
+        leaf: rustls::pki_types::CertificateDer<'static>,
+        key: rustls::pki_types::PrivateKeyDer<'static>,
+    ) -> (
+        std::net::SocketAddr,
+        tokio::sync::mpsc::UnboundedReceiver<(hyper::Version, Option<String>)>,
+    ) {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut tls = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![leaf], key)
+            .unwrap();
+        tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+        let acceptor = tokio_rustls::TlsAcceptor::from(StdArc::new(tls));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((sock, _)) = listener.accept().await {
+                let (acceptor, tx) = (acceptor.clone(), tx.clone());
+                tokio::spawn(async move {
+                    let Ok(stream) = acceptor.accept(sock).await else {
+                        return;
+                    };
+                    let service =
+                        hyper::service::service_fn(move |req: Request<hyper::body::Incoming>| {
+                            let tx = tx.clone();
+                            async move {
+                                let te = req
+                                    .headers()
+                                    .get("transfer-encoding")
+                                    .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned());
+                                let _ = tx.send((req.version(), te));
+                                let _ = req.into_body().collect().await;
+                                Ok::<_, std::convert::Infallible>(hyper::Response::new(Full::new(
+                                    Bytes::from_static(b"ok"),
+                                )))
+                            }
+                        });
+                    let _ = hyper_util::server::conn::auto::Builder::new(
+                        hyper_util::rt::TokioExecutor::new(),
+                    )
+                    .serve_connection(hyper_util::rt::TokioIo::new(stream), service)
+                    .await;
+                });
+            }
+        });
+        (addr, rx)
+    }
+
+    /// A request coded beneath its chunked framing goes to an origin that
+    /// would negotiate HTTP/2 over HTTP/1.1, the one version that carries the
+    /// coding: over HTTP/2 the field was removed as connection-specific and the
+    /// origin read the gzip octets as the content. A request with no such
+    /// coding still reaches the same origin over HTTP/2.
+    #[tokio::test]
+    async fn a_coded_request_goes_upstream_over_the_version_that_carries_its_coding(
+    ) -> anyhow::Result<()> {
+        let (ca_pem, leaf, key) = crate::proxy::test_support::test_certs();
+        let mut temp = crate::temp_files::TempFiles::new();
+        let ca_path = temp.path("lint_coded_request_ca", "pem");
+        fs::write(&ca_path, ca_pem.as_bytes()).await?;
+        let (addr, mut seen) = version_reporting_tls_origin(leaf, key).await;
+        let mut cfg = crate::config::Config::default();
+        cfg.general.upstream_extra_ca_certs = vec![ca_path.to_string_lossy().to_string()];
+        let (shared, tmp, _cw) = make_shared_with_cfg(StdArc::new(cfg), None, &mut temp).await?;
+        let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(
+            "127.0.0.1:12345".parse()?,
+        ));
+
+        let coded = Request::builder()
+            .method("POST")
+            .uri(format!("https://{addr}/coded"))
+            .header("content-type", "text/plain")
+            .header("transfer-encoding", "gzip, chunked")
+            .body(Full::new(Bytes::from_static(b"\x1f\x8b\x08\x00")).boxed())?;
+        let resp = handle_request(
+            coded,
+            shared.clone(),
+            conn_metadata.clone(),
+            hyper::http::uri::Scheme::HTTP,
+        )
+        .await?;
+        assert_eq!(resp.status().as_u16(), 200);
+        let (version, te) = seen.recv().await.expect("the origin was asked");
+        assert_eq!(version, hyper::Version::HTTP_11);
+        assert_eq!(te.as_deref(), Some("gzip, chunked"));
+
+        let plain = Request::builder()
+            .method("GET")
+            .uri(format!("https://{addr}/plain"))
+            .body(Full::new(Bytes::new()).boxed())?;
+        let resp =
+            handle_request(plain, shared, conn_metadata, hyper::http::uri::Scheme::HTTP).await?;
+        assert_eq!(resp.status().as_u16(), 200);
+        let (version, te) = seen.recv().await.expect("the origin was asked");
+        assert_eq!(version, hyper::Version::HTTP_2);
+        assert_eq!(te, None);
+
+        let _ = fs::remove_file(&tmp).await;
+        Ok(())
+    }
+
     /// A request in absolute-form is one to forward, whatever its path: the
     /// proxy's own paths on another host are that host's.
     #[tokio::test]

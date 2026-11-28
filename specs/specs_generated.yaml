@@ -13298,7 +13298,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 254
     - file: lint-http/src/proxy/exchange.rs
-      line: 623
+      line: 633
   - label: lint-http-rules/src/helpers/comment.rs
     section: § 5.6.4
     snippet: The backslash octet ("\") can be used as a single-octet quoting mechanism within quoted-string and comment constructs.
@@ -13714,7 +13714,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 144
     - file: lint-http/src/proxy/exchange.rs
-      line: 875
+      line: 885
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 102
     - file: lint-http/src/proxy/hop_by_hop.rs
@@ -14918,31 +14918,31 @@ sources:
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 766
+      line: 776
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 9.2.2
     snippet: A client SHOULD NOT automatically retry a failed automatic retry.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 513
+      line: 524
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 9.2.2
     snippet: A client SHOULD NOT automatically retry a request with a non-idempotent method unless it has some means to know that the request semantics are actually idempotent, regardless of the method, or some means to detect that the original request was never applied.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 512
+      line: 523
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 9.2.2
     snippet: A proxy MUST NOT automatically retry non-idempotent requests.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 509
+      line: 520
   - label: lint-http/src/proxy/exchange.rs (5)
     section: § 9.2.2
     snippet: Idempotent methods are distinguished because the request can be repeated automatically if a communication failure occurs before the client is able to read the server's response.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 506
+      line: 517
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 11.7.2
     snippet: Unlike Authorization, the Proxy-Authorization header field applies only to the next inbound proxy that demanded authentication using the Proxy-Authenticate header field.
@@ -15112,7 +15112,7 @@ sources:
     - file: lint-http-rules/src/rules/max_forwards_numeric.rs
       line: 219
     - file: lint-http/src/proxy/exchange.rs
-      line: 624
+      line: 634
   - label: max_forwards_numeric (3)
     section: § 7.6.2
     snippet: If the received value is zero (0), the intermediary MUST NOT forward the request; instead, the intermediary MUST respond as the final recipient.
@@ -16498,7 +16498,7 @@ sources:
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 139
     - file: lint-http/src/proxy/exchange.rs
-      line: 876
+      line: 886
   - label: upgrade_and_connection_consistent
     section: § 7.6.1
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
@@ -17984,7 +17984,7 @@ sources:
     - file: lint-http-rules/src/violations/host.rs
       line: 191
     - file: lint-http/src/proxy/exchange.rs
-      line: 727
+      line: 737
   - label: host_and_authority_consistent (2)
     section: § 3.2.2
     snippet: When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.
@@ -18094,7 +18094,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 115
     - file: lint-http/src/proxy/exchange.rs
-      line: 846
+      line: 856
   - label: lint-http-rules/src/helpers/content_coding.rs
     section: § 7
     snippet: This differs from a content coding in that the transfer coding is a property of the message rather than a property of the representation that is being transferred.
@@ -18242,33 +18242,33 @@ sources:
     snippet: Intermediaries that process HTTP messages (i.e., all intermediaries other than those acting as tunnels) MUST send their own HTTP-version in forwarded messages, unless it is purposefully downgraded as a workaround for an upstream issue.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 633
+      line: 643
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 3.2.2
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 726
+      line: 736
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 3.2.2
     snippet: When a proxy receives a request with an absolute-form of request-target, the proxy MUST ignore the received Host header field (if any) and instead replace it with the host information of the request-target.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 725
+      line: 735
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 6.1
     snippet: Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 489
+      line: 494
     - file: lint-http/src/proxy/exchange.rs
-      line: 794
+      line: 804
   - label: lint-http/src/proxy/exchange.rs (5)
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding (as described below) prior to forwarding the message downstream.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 795
+      line: 805
   - label: lint-http/src/proxy/http.rs
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole
@@ -18512,7 +18512,7 @@ sources:
     - file: lint-http-rules/src/violations/response.rs
       line: 42
     - file: lint-http/src/proxy/exchange.rs
-      line: 984
+      line: 994
   - label: status_code_valid_range
     section: § 4
     snippet: A client SHOULD ignore the reason-phrase content because it is not a reliable channel for information
@@ -18606,7 +18606,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 619
     - file: lint-http/src/proxy/exchange.rs
-      line: 845
+      line: 855
   - label: transfer_coding_registered (3)
     section: § 7.1
     snippet: The chunked coding does not define any parameters.
@@ -18670,7 +18670,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_encoding.rs
       line: 170
     - file: lint-http/src/proxy/exchange.rs
-      line: 826
+      line: 836
   - label: transfer_encoding_version_valid (2)
     section: § 6.1
     snippet: A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message.
@@ -18879,13 +18879,13 @@ sources:
     snippet: Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 1002
+      line: 1012
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 8.2.1
     snippet: A field name MUST NOT contain characters in the ranges 0x00-0x20, 0x41-0x5a, or 0x7f-0xff (all ranges inclusive).
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 1009
+      line: 1019
     - file: lint-http/src/proxy/mod.rs
       line: 648
   - label: lint-http/src/proxy/exchange.rs (3)
@@ -18893,7 +18893,7 @@ sources:
     snippet: If there are multiple Cookie header fields after decompression, these MUST be concatenated into a single octet string using the two-octet delimiter of 0x3b, 0x20 (the ASCII string "; ") before being passed into a non-HTTP/2 context, such as an HTTP/1.1 connection, or a generic HTTP server application.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 643
+      line: 653
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".
@@ -18922,6 +18922,8 @@ sources:
       line: 78
     - file: lint-http-rules/src/violations/field.rs
       line: 194
+    - file: lint-http/src/proxy/upstream.rs
+      line: 63
   - label: no_connection_specific_fields
     section: § 8.2.2
     snippet: An intermediary transforming an HTTP/1.x message to HTTP/2 MUST remove connection-specific header fields as discussed in Section 7.6.1 of [HTTP], or their messages will be treated by other HTTP/2 endpoints as malformed (Section 8.1.1).
@@ -18929,7 +18931,7 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 156
     - file: lint-http/src/proxy/exchange.rs
-      line: 827
+      line: 837
   - label: no_connection_specific_fields (2)
     section: § 8.2.2
     snippet: HTTP/2 does not use the Connection header field (Section 7.6.1 of [HTTP]) to indicate connection-specific header fields; in this protocol, connection-specific metadata is conveyed by other means.
@@ -19308,7 +19310,7 @@ sources:
     snippet: If a decompressed field section contains multiple cookie field lines, these MUST be concatenated into a single byte string using the two-byte delimiter of "; " (ASCII 0x3b, 0x20) before being passed into a context other than HTTP/2 or HTTP/3, such as an HTTP/1.1 connection, or a generic HTTP server application.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 644
+      line: 654
   - label: lint-http/src/proxy/h3_policy.rs
     section: § 3.1.2
     snippet: Prior to making requests for an origin whose scheme is not "https", the client MUST ensure the server is willing to serve that scheme.
