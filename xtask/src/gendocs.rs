@@ -224,15 +224,16 @@ fn render_examples(out: &mut String, examples: &[Example]) {
 pub fn render_index(rules: &[&dyn Rule], protocol_rules: &[&dyn ProtocolRule]) -> String {
     let mut out = String::new();
     out.push_str(SPDX_HEADER);
-    out.push_str(
+    out.push_str(&format!(
         "\n# Lint Rules\n\nGenerated index of every rule in the catalogue. Each entry links to \
 the per-rule documentation under `rules/`. A rule is off unless a configuration \
-names it; the built-in configuration names every one.\n\nThe sections group rules by **who is answerable for what they \
+names it; {}\n\nThe sections group rules by **who is answerable for what they \
 report** — the peer that wrote the message the evidence was found in — and not by which half \
 of a transaction the rule reads. A rule that reports defects in both halves answers one \
 finding at a time and is listed under *Rules Whose Findings Name Their Own Peer*; `lint-http \
 --about client|server|any` narrows a report the same way.\n",
-    );
+        built_in_configuration(rules, protocol_rules)
+    ));
 
     for party in TX_SECTION_ORDER {
         let mut section = String::new();
@@ -255,6 +256,44 @@ finding at a time and is listed under *Rules Whose Findings Name Their Own Peer*
     }
 
     out
+}
+
+/// What the built-in configuration does with the catalogue: it names every
+/// rule, and enables each but the ones whose own block ships `enabled = false`.
+///
+/// **Computed, because the sentence it replaces was true by its letter only.**
+/// "The built-in configuration names every one" beside "a rule is off unless a
+/// configuration names it" read as every rule switched on, while
+/// `extension_headers_registered` ships disabled: its only authority is an
+/// `allowed` list no deployment-independent default can write. The blocks the
+/// exported configuration is rendered from are the ones read here, so the two
+/// cannot disagree.
+fn built_in_configuration(rules: &[&dyn Rule], protocol_rules: &[&dyn ProtocolRule]) -> String {
+    let ships_off = |example: &str| example.lines().any(|line| line.trim() == "enabled = false");
+    let off: Vec<String> = rules
+        .iter()
+        .filter(|r| ships_off(r.config_example()))
+        .map(|r| r.id())
+        .chain(
+            protocol_rules
+                .iter()
+                .filter(|r| ships_off(r.config_example()))
+                .map(|r| r.id()),
+        )
+        .map(|id| format!("`{id}`"))
+        .collect();
+    match off.as_slice() {
+        [] => "the built-in configuration names and enables every one.".to_string(),
+        [one] => format!(
+            "the built-in configuration names every one and enables all but {one}, which ships \
+             disabled for the reason its page gives."
+        ),
+        many => format!(
+            "the built-in configuration names every one and enables all but {}, which ship \
+             disabled for the reasons their pages give.",
+            many.join(", ")
+        ),
+    }
 }
 
 /// One index bullet: `- [id](rules/id.md) — <summary>`. The summary is the
@@ -605,6 +644,29 @@ mod tests {
     use lint_http_rules::rules::REGISTERED_RULES;
     use lint_http_rules::violations::user_agent::USER_AGENT_MISSING;
     use lint_http_rules::violations::REGISTERED_VIOLATIONS;
+
+    /// The index's opening says which rules the built-in configuration leaves
+    /// off, and it names exactly the ones whose block ships `enabled = false`:
+    /// the same blocks the exported configuration is rendered from.
+    #[test]
+    fn the_index_names_every_rule_the_built_in_configuration_leaves_off() {
+        let index = render_index(&RULES, &PROTOCOL_RULES);
+        let opening = index.split("\n\n## ").next().expect("an opening");
+        let off = |example: &str| example.lines().any(|l| l.trim() == "enabled = false");
+        let mut shipped_off = 0;
+        for rule in RULES.iter() {
+            let named = opening.contains(&format!("`{}`", rule.id()));
+            assert_eq!(named, off(rule.config_example()), "{}", rule.id());
+            shipped_off += usize::from(named);
+        }
+        // Either way the sentence says what the configuration does: "names and
+        // enables every one" only when nothing ships off.
+        assert_eq!(
+            shipped_off == 0,
+            opening.contains("names and enables every one."),
+            "{opening}"
+        );
+    }
 
     #[test]
     fn title_from_id_capitalizes_each_word() {
