@@ -197,7 +197,7 @@ impl Rule for ContentLengthValid {
                         // is what four other rules read this field through.
                         let message = match &e {
                             crate::helpers::content_length::ContentLengthError::Empty => {
-                                format!("Content-Length carries no digits, so it states no length a recipient can frame the message by{unframed}")
+                                format!("{}, so it states no length a recipient can frame the message by{unframed}", without_digits(headers))
                             }
                             crate::helpers::content_length::ContentLengthError::InvalidCharacter(c, s) => {
                                 format!(
@@ -253,6 +253,49 @@ impl Rule for ContentLengthValid {
             }
         }
         out
+    }
+}
+
+/// Which of a `Content-Length` field's lines carries no digits, said for the
+/// finding.
+///
+/// "Content-Length carries no digits" was said of the field whatever its lines
+/// held, and `30` / `,` / `30` carries 30 twice: the line that frames nothing
+/// is the comma. An empty value is still said to be empty, and the field lines
+/// are named when there are several, so the reader finds the one to remove.
+fn without_digits(headers: &hyper::HeaderMap) -> String {
+    let lines = crate::helpers::headers::field_lines_as_written(headers, "content-length");
+    let quoted = |l: &str| {
+        format!(
+            "'{}'",
+            crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(l))
+        )
+    };
+    let digitless: Vec<String> = lines
+        .iter()
+        .filter(|l| !l.chars().any(|c| c.is_ascii_digit()))
+        .map(|l| quoted(l))
+        .collect();
+    match (lines.len(), digitless.as_slice()) {
+        (n, [one]) if n > 1 => format!(
+            "Content-Length is written on {n} field lines ({}), and {one} carries no digits",
+            lines
+                .iter()
+                .map(|l| quoted(l))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        (n, _) if n > 1 => format!(
+            "Content-Length is written on {n} field lines ({}), and {} carry no digits",
+            lines
+                .iter()
+                .map(|l| quoted(l))
+                .collect::<Vec<_>>()
+                .join(", "),
+            digitless.join(" and ")
+        ),
+        (_, [one]) if one != "''" => format!("Content-Length {one} carries no digits"),
+        _ => "Content-Length carries no digits".to_string(),
     }
 }
 
@@ -578,6 +621,31 @@ mod tests {
             assert_eq!(found.violation, id, "{value:?}");
             assert_eq!(found.severity, severity, "{value:?}");
         }
+    }
+
+    /// A field with no length is told which line carries no digits: the empty
+    /// value as before, a bare comma by its spelling, and among several lines
+    /// the one to remove.
+    #[rstest::rstest]
+    #[case(&[""], "Content-Length carries no digits, so")]
+    #[case(&[","], "Content-Length ',' carries no digits, so")]
+    #[case(&["30", ",", "30"], "Content-Length is written on 3 field lines ('30', ',', '30'), and ',' carries no digits, so")]
+    #[case(&["30", ""], "Content-Length is written on 2 field lines ('30', ''), and '' carries no digits, so")]
+    fn a_field_with_no_length_names_the_line_with_no_digits(
+        #[case] values: &[&str],
+        #[case] opens: &str,
+    ) {
+        let pairs: Vec<(&str, &str)> = values.iter().map(|v| ("content-length", *v)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_headers(&pairs);
+        let found = crate::test_helpers::run_rule(
+            &ContentLengthValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_length_valid"]),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "content_length_empty");
+        assert!(found.message.starts_with(opens), "{}", found.message);
     }
 
     #[test]
