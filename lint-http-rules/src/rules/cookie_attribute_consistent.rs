@@ -183,7 +183,11 @@ impl CookieAttributeConsistent {
         // line gives twice is seen whatever case each occurrence is spelled in.
         let mut written: Vec<(String, Vec<String>)> = Vec::new();
         for attribute in attributes {
-            out.extend(self.attribute_defect(&attribute, cookie, max_age_decides, ctx));
+            // An `Expires` is a cookie date, read by § 5.1.1, whose two-digit year
+            // is fixed and not § 5.6.7's window: every date reader below takes it.
+            out.extend(crate::http_date::as_cookie_date(|| {
+                self.attribute_defect(&attribute, cookie, max_age_decides, ctx)
+            }));
             // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the attribute-value is longer than 1024 octets, ignore the cookie-av string and return to Step 1 of this algorithm."
             if let Some(value) = attribute
                 .value
@@ -2523,6 +2527,18 @@ mod tests {
     #[case(
         "SID=1; Expires=Thu, 31 Sep 2026 07:38:00 GMT",
         Some("cookie_expires_date_malformed")
+    )]
+    // A two-digit year is § 5.1.1's, 70 to 99 in the 1900s, and not § 5.6.7's
+    // window, which reads 70 as 2070 today: the epoch-deletion idiom names
+    // 1970's weekday and is only an obsolete spelling, and a Friday in
+    // September 1970 is a weekday its date does not fall on.
+    #[case(
+        "SID=1; Expires=Thursday, 01-Jan-70 00:00:00 GMT",
+        Some("cookie_expires_malformed")
+    )]
+    #[case(
+        "SID=1; Expires=Friday, 26-Sep-70 10:00:00 GMT",
+        Some("http_date_day_name_conflicting")
     )]
     fn expires_reports_what_a_user_agent_can_read(
         #[case] value: &str,
