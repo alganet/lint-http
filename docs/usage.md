@@ -90,7 +90,9 @@ second origin is coming.
 
 Anything that is not the report goes to stderr as a log line, and `RUST_LOG`
 selects how much of it you hear (`RUST_LOG=debug` shows HTTP/3 selection,
-connection reuse and fallbacks per request). Unset, `run`, `use` and
+connection reuse and fallbacks per request, and each client that hung up
+before its exchange finished, which the record already marks as an
+interrupted body or a request left unanswered). Unset, `run`, `use` and
 `lint-captures` print warnings only, so the report is the first thing you read;
 `proxy-start` also says where it is listening and where its CA lives.
 `rules list` and `config export` print nothing but their output.
