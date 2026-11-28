@@ -367,8 +367,11 @@ async fn forward_upstream(
     facts: &RequestFacts,
 ) -> Result<hyper::Response<ResponseBody>, UpstreamError> {
     // No H3 client configured is the ordinary H1/H2 path and says nothing; the
-    // other reasons an origin is skipped are the policy's to log.
-    let Some(h3) = shared.upstream.h3.as_ref() else {
+    // other reasons an origin is skipped are the policy's to log. A request
+    // carrying a transfer coding other than chunked skips HTTP/3, which has no
+    // field to carry it in (`forward_via_hyper` sends it over HTTP/1.1).
+    let coded = transfer_codings_not_undone(&facts.headers).is_some();
+    let Some(h3) = shared.upstream.h3.as_ref().filter(|_| !coded) else {
         return forward_via_hyper(shared, req, &facts.headers).await;
     };
     let (authority, route) = match h3.policy().select(uri) {
@@ -484,15 +487,23 @@ fn spawn_commit(
 /// `chunked`, labelled as whatever its `Content-Type` named. It is added here
 /// and not where the request is built because only this client can carry it:
 /// over HTTP/1.1 it frames the codings with its own `chunked`, and over HTTP/2
-/// it removes the field as connection-specific, which leaves that hop where it
-/// was. The HTTP/3 client is never handed one.
+/// it removes the field as connection-specific. So such a request goes through
+/// the client that offers HTTP/1.1 alone, whatever the origin would have
+/// negotiated, and the HTTP/3 client is never handed one: over either other
+/// version the origin read the coded octets as the content.
 // cite(RFC 9112 § 6.1): "Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value."
 async fn forward_via_hyper(
     shared: &Arc<Shared>,
     mut req: Request<ClientBody>,
     client_headers: &HeaderMap,
 ) -> Result<hyper::Response<ResponseBody>, UpstreamError> {
-    if let Some(codings) = transfer_codings_not_undone(client_headers) {
+    let coded = transfer_codings_not_undone(client_headers);
+    let client = if coded.is_some() {
+        &shared.upstream.client_h1
+    } else {
+        &shared.upstream.client
+    };
+    if let Some(codings) = coded {
         req.headers_mut()
             .insert(hyper::header::TRANSFER_ENCODING, codings);
     }
@@ -520,7 +531,6 @@ async fn forward_via_hyper(
             *copy.headers_mut() = req.headers().clone();
             copy
         });
-    let client = &shared.upstream.client;
     let response = match (client.request(req).await, replay) {
         (Err(error), Some(replay)) if closed_before_the_response(&error) => {
             warn!(

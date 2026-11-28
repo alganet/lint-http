@@ -55,6 +55,16 @@ pub(crate) struct Upstream {
     /// client adds ALPN on top; the WebSocket upgrade path uses it bare. Shared
     /// so the trust store is loaded a single time.
     pub(super) tls_config: Arc<rustls::ClientConfig>,
+    /// The same forwarding client offering HTTP/1.1 alone, for a request that
+    /// carries a transfer coding other than `chunked`: no other version can
+    /// carry one. HTTP/2 removes `Transfer-Encoding` as connection-specific and
+    /// HTTP/3 has no such field, so over either the origin read the coded
+    /// octets as the content, labelled as whatever `Content-Type` named.
+    // cite(RFC 9113 § 8.2.2): "An endpoint MUST NOT generate an HTTP/2 message containing connection-specific header fields."
+    pub(super) client_h1: LegacyClient<
+        super::upstream_tap::TapConnector<hyper_rustls::HttpsConnector<HttpConnector>>,
+        ClientBody,
+    >,
     /// HTTP/3 (QUIC) upstream client, present only when `h3_upstream_enabled`.
     /// Built from the *same* native roots as the H1/H2 path (plus any configured
     /// private CAs) so the trust store loads once. `None` when H3 forwarding is
@@ -119,10 +129,15 @@ impl Upstream {
         let tls_config = Arc::new(base.clone());
 
         let https = HttpsConnectorBuilder::new()
-            .with_tls_config(base)
+            .with_tls_config(base.clone())
             .https_or_http()
             .enable_http1()
             .enable_http2()
+            .build();
+        let https_h1 = HttpsConnectorBuilder::new()
+            .with_tls_config(base)
+            .https_or_http()
+            .enable_http1()
             .build();
         // hyper's parser refuses a response with more than 100 field lines,
         // and an origin setting many cookies writes more than that in a legal
@@ -132,15 +147,18 @@ impl Upstream {
         // The client half of the listener's `preserve_header_case`: a request
         // carrying its client's spelling of each name is written with it, and
         // a response's spelling is kept for the forwarded response.
-        let client = LegacyClient::builder(TokioExecutor::new())
+        let mut builder = LegacyClient::builder(TokioExecutor::new());
+        builder
             .http1_preserve_header_case(true)
             .http1_max_headers(MAX_FIELD_LINES)
-            .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS)
-            .build(super::upstream_tap::TapConnector(https));
+            .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS);
+        let client = builder.build(super::upstream_tap::TapConnector(https));
+        let client_h1 = builder.build(super::upstream_tap::TapConnector(https_h1));
 
         Ok(Self {
             client,
             tls_config,
+            client_h1,
             h3,
         })
     }
