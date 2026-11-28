@@ -669,6 +669,56 @@ fn unparseable_request(error: &(dyn std::error::Error + 'static)) -> Option<(Str
     None
 }
 
+/// Log a client connection's error, at the level its cause deserves.
+///
+/// **A client that hangs up is not an error of this proxy's**, and it is the
+/// commonest way a connection ends early: a download cancelled, a `curl -m`
+/// timing out, and above all a browser, which abandons requests whenever a page
+/// is left or a prefetch is not wanted. Each one printed
+/// `ERROR ... connection closed before message completed` into the terminal a
+/// wrapped run writes its report to, where `run` and `use` show nothing below
+/// `warn` precisely so the report is what a user reads. The record already
+/// says what the exchange lost -- a `body_interrupted` response, or one the
+/// client left before the origin answered -- so the line is kept for
+/// `RUST_LOG=debug` and every other connection error stays an error.
+pub(super) fn log_connection_error(what: &str, error: &(dyn std::error::Error + 'static)) {
+    if client_went_away(error) {
+        tracing::debug!(
+            e = %error,
+            "{what}: the client closed the connection before the exchange completed"
+        );
+    } else {
+        error!(e = %error, "{what}");
+    }
+}
+
+/// Whether a connection's error is its client going away: hyper's "connection
+/// closed before message completed", or a reset or broken pipe anywhere in the
+/// chain.
+fn client_went_away(error: &(dyn std::error::Error + 'static)) -> bool {
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(c) = cause {
+        if c.downcast_ref::<hyper::Error>()
+            .is_some_and(|h| h.is_incomplete_message() || h.is_canceled() || h.is_closed())
+        {
+            return true;
+        }
+        if c.downcast_ref::<std::io::Error>().is_some_and(|io| {
+            matches!(
+                io.kind(),
+                std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::ConnectionAborted
+                    | std::io::ErrorKind::BrokenPipe
+                    | std::io::ErrorKind::UnexpectedEof
+            )
+        }) {
+            return true;
+        }
+        cause = c.source();
+    }
+    false
+}
+
 /// Serve a single accepted TCP connection until it closes or `shutdown` fires.
 ///
 /// Extracted from the accept loop so `run_proxy_inner` stays within the
@@ -719,7 +769,7 @@ async fn serve_connection(
     tokio::select! {
         res = conn.as_mut() => {
             if let Err(e) = res {
-                error!(%e, "connection error");
+                log_connection_error("connection error", &*e);
                 record_unparseable_request(&events, connection_id, &*e);
             }
         }
@@ -727,7 +777,7 @@ async fn serve_connection(
             // Finish in-flight requests but stop reading new ones.
             conn.as_mut().graceful_shutdown();
             if let Err(e) = conn.await {
-                error!(%e, "connection error after graceful shutdown");
+                log_connection_error("connection error after graceful shutdown", &*e);
             }
         }
     }
@@ -814,6 +864,74 @@ mod tests {
             })
             .collect();
         assert_eq!(refused, vec![true]);
+    }
+
+    /// What a client connection's error was, as `serve_connection` gets it:
+    /// the client leaving partway through a request, and a request no parser
+    /// reads, which is not the client leaving and stays an error.
+    async fn connection_error_after(
+        sent: &'static [u8],
+        hang_up: bool,
+    ) -> Box<dyn std::error::Error + Send + Sync> {
+        use tokio::io::AsyncWriteExt;
+        let (mut client, server) = tokio::io::duplex(1 << 16);
+        let service = service_fn(|_req: Request<Incoming>| async {
+            Ok::<_, Infallible>(Response::new(boxed_full(Bytes::new())))
+        });
+        let served = tokio::spawn(async move {
+            client_side_builder()
+                .serve_connection(hyper_util::rt::TokioIo::new(server), service)
+                .await
+        });
+        client.write_all(sent).await.unwrap();
+        // Hung up, or kept open until the server is done with it: a client
+        // that has gone cannot be written the 400 a parse failure is answered
+        // with, and that write failing is the client leaving too.
+        let kept = (!hang_up).then_some(client);
+        let error = served
+            .await
+            .unwrap()
+            .expect_err("the connection ends in an error");
+        drop(kept);
+        error
+    }
+
+    /// A client that hangs up is logged below what `run` shows; a request
+    /// nothing parses is still an error.
+    #[tokio::test]
+    async fn a_client_leaving_is_told_apart_from_a_connection_failing() {
+        let left = connection_error_after(b"GET / HTTP/1.1\r\nHost: x\r\n", true).await;
+        assert!(super::client_went_away(&*left), "{left}");
+        let garbage = connection_error_after(b"\x01\x02 nonsense\r\n\r\n", false).await;
+        assert!(!super::client_went_away(&*garbage), "{garbage}");
+    }
+
+    /// A reset or broken pipe is the client leaving wherever it sits in the
+    /// chain; another I/O failure is not.
+    #[test]
+    fn a_reset_anywhere_in_the_chain_is_the_client_leaving() {
+        #[derive(Debug)]
+        struct Wrapped(std::io::Error);
+        impl std::fmt::Display for Wrapped {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("wrapped")
+            }
+        }
+        impl std::error::Error for Wrapped {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+        let io = |kind| std::io::Error::new(kind, "x");
+        assert!(super::client_went_away(&io(
+            std::io::ErrorKind::ConnectionReset
+        )));
+        assert!(super::client_went_away(&Wrapped(io(
+            std::io::ErrorKind::BrokenPipe
+        ))));
+        assert!(!super::client_went_away(&Wrapped(io(
+            std::io::ErrorKind::PermissionDenied
+        ))));
     }
 
     /// A request of 150 field lines reaches the service: hyper's default of

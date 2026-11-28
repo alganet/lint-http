@@ -321,7 +321,7 @@ async fn serve_tunnel<S>(
     tokio::select! {
         res = conn.as_mut() => {
             if let Err(e) = res {
-                error!("tunnel connection error: {}", e);
+                super::log_connection_error("tunnel connection error", &*e);
                 super::record_unparseable_request(&events, connection_id, &*e);
             }
         }
@@ -329,7 +329,7 @@ async fn serve_tunnel<S>(
             // Finish in-flight requests but stop reading new ones.
             conn.as_mut().graceful_shutdown();
             if let Err(e) = conn.await {
-                error!("tunnel connection error after graceful shutdown: {}", e);
+                super::log_connection_error("tunnel connection error after graceful shutdown", &*e);
             }
         }
     }
