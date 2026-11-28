@@ -4439,6 +4439,16 @@ sources:
       line: 507
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 431
+  - label: lint-http-core/src/state.rs
+    section: § 2.3
+    snippet: unreserved  = ALPHA / DIGIT / "-" / "." / "_" / "~"
+    cited_by:
+    - file: lint-http-core/src/state.rs
+      line: 96
+    - file: lint-http-rules/src/helpers/percent_encoding.rs
+      line: 159
+    - file: lint-http-rules/src/helpers/uri.rs
+      line: 241
   - label: lint-http-rules/src/helpers/authority.rs
     section: § 3
     snippet: hier-part   = "//" authority path-abempty / path-absolute / path-rootless / path-empty
@@ -4724,14 +4734,6 @@ sources:
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 88
   - label: lint-http-rules/src/helpers/percent_encoding.rs (6)
-    section: § 2.3
-    snippet: unreserved  = ALPHA / DIGIT / "-" / "." / "_" / "~"
-    cited_by:
-    - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 159
-    - file: lint-http-rules/src/helpers/uri.rs
-      line: 241
-  - label: lint-http-rules/src/helpers/percent_encoding.rs (7)
     section: § 2.4
     snippet: Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI.
     cited_by:
@@ -4739,7 +4741,7 @@ sources:
       line: 53
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 206
-  - label: lint-http-rules/src/helpers/percent_encoding.rs (8)
+  - label: lint-http-rules/src/helpers/percent_encoding.rs (7)
     section: § 2.4
     snippet: When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process (if any) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.
     cited_by:
@@ -4747,7 +4749,7 @@ sources:
       line: 163
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 208
-  - label: lint-http-rules/src/helpers/percent_encoding.rs (9)
+  - label: lint-http-rules/src/helpers/percent_encoding.rs (8)
     section: § 6.2.2.2
     snippet: These URIs should be normalized by decoding any percent-encoded octet that corresponds to an unreserved character, as described in Section 2.3.
     cited_by:
@@ -12631,6 +12633,52 @@ sources:
     cited_by:
     - file: lint-http-core/src/serde_helpers.rs
       line: 126
+  - label: lint-http-core/src/state.rs
+    section: § 4.2.3
+    snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'
+    cited_by:
+    - file: lint-http-core/src/state.rs
+      line: 57
+    - file: lint-http-rules/src/helpers/authority.rs
+      line: 1093
+  - label: lint-http-core/src/state.rs (2)
+    section: § 4.2.3
+    snippet: If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent.
+    cited_by:
+    - file: lint-http-core/src/state.rs
+      line: 55
+    - file: lint-http-rules/src/helpers/authority.rs
+      line: 1091
+  - label: lint-http-core/src/state.rs (3)
+    section: § 4.2.3
+    snippet: The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner.
+    cited_by:
+    - file: lint-http-core/src/state.rs
+      line: 54
+    - file: lint-http-rules/src/helpers/authority.rs
+      line: 237
+    - file: lint-http-rules/src/helpers/authority.rs
+      line: 1092
+    - file: lint-http/src/proxy/connect.rs
+      line: 41
+  - label: lint-http-core/src/state.rs (4)
+    section: § 4.2.3
+    snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
+    cited_by:
+    - file: lint-http-core/src/state.rs
+      line: 53
+    - file: lint-http-rules/src/helpers/authority.rs
+      line: 1090
+    - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
+      line: 616
+    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
+      line: 349
+  - label: lint-http-core/src/state.rs (5)
+    section: § 4.2.3
+    snippet: When not being used as the target of an OPTIONS request, an empty path component is equivalent to an absolute path of "/", so the normal form is to provide a path of "/" instead.
+    cited_by:
+    - file: lint-http-core/src/state.rs
+      line: 56
   - label: lint-http-rules/src/answers_still_arriving.rs
     section: § 10.1.1
     snippet: A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server).
@@ -13178,38 +13226,6 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 252
   - label: lint-http-rules/src/helpers/authority.rs (6)
-    section: § 4.2.3
-    snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'
-    cited_by:
-    - file: lint-http-rules/src/helpers/authority.rs
-      line: 1093
-  - label: lint-http-rules/src/helpers/authority.rs (7)
-    section: § 4.2.3
-    snippet: If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent.
-    cited_by:
-    - file: lint-http-rules/src/helpers/authority.rs
-      line: 1091
-  - label: lint-http-rules/src/helpers/authority.rs (8)
-    section: § 4.2.3
-    snippet: The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner.
-    cited_by:
-    - file: lint-http-rules/src/helpers/authority.rs
-      line: 237
-    - file: lint-http-rules/src/helpers/authority.rs
-      line: 1092
-    - file: lint-http/src/proxy/connect.rs
-      line: 41
-  - label: lint-http-rules/src/helpers/authority.rs (9)
-    section: § 4.2.3
-    snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
-    cited_by:
-    - file: lint-http-rules/src/helpers/authority.rs
-      line: 1090
-    - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 616
-    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
-      line: 349
-  - label: lint-http-rules/src/helpers/authority.rs (10)
     section: § 4.2.4
     snippet: A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value.
     cited_by:
