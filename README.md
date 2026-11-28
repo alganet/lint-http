@@ -46,8 +46,10 @@ GET https://example.com/ -> 200  record cbaa1fd7-836a-443a-b967-e72751864e2c
   info  x_content_type_options_missing
         Response of type 'text/html' carries no `X-Content-Type-Options:
         nosniff`; with it, Fetch §3.6.1 would refuse the response to a script
-        load and to a stylesheet load, whose destinations accept only a
-        JavaScript MIME type and only `text/css`
+        load, whose destination accepts only a JavaScript MIME type, and to a
+        stylesheet load, whose destination accepts only `text/css` and for
+        which HTML already refuses any other type unless the page loading it
+        is same-origin and in quirks mode
         [Fetch §3.6 https://fetch.spec.whatwg.org/#x-content-type-options-header]
 
 4 findings (4 info) in 2 transactions
