@@ -33,6 +33,94 @@ struct ResourceKey {
     resource: String,
 }
 
+/// The name a request target is filed under: the target with RFC 9110
+/// § 4.2.3's normalizations applied, so that two spellings of one resource
+/// share one history.
+///
+/// **Filed as written, `https://h:443/p` had not seen the validator
+/// `https://h/p` sent**, and a conditional request carrying it was told no
+/// response for the resource had been recorded. The proxy reconstructs the
+/// targets it records in normal form, so only a capture written elsewhere
+/// spelled a resource two ways; § 4.2.3 lets any component treat equivalent
+/// URIs as one resource, and the history stands in for what the client has
+/// seen of the resource, not for a cache key a cache may compare as a string.
+///
+/// Applied: the scheme and host in lowercase (a userinfo keeps its case), a
+/// port that is the scheme's default dropped, an empty path written `/`, and a
+/// percent-encoded octet decoded where it is an unreserved character and
+/// written with uppercase hex digits where it is not. A target in any other
+/// form keeps its spelling but for the percent-encoding.
+// cite(RFC 9110 § 4.2.3): "Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization."
+// cite(RFC 9110 § 4.2.3): "The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner."
+// cite(RFC 9110 § 4.2.3): "If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent."
+// cite(RFC 9110 § 4.2.3): "When not being used as the target of an OPTIONS request, an empty path component is equivalent to an absolute path of "/", so the normal form is to provide a path of "/" instead."
+// cite(RFC 9110 § 4.2.3): "Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI])."
+fn resource_key(target: &str) -> String {
+    let is_scheme = |s: &str| {
+        s.bytes().next().is_some_and(|b| b.is_ascii_alphabetic())
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
+    };
+    let (head, rest) = match target.split_once("://") {
+        Some((scheme, after)) if is_scheme(scheme) => {
+            let end = after.find(['/', '?', '#']).unwrap_or(after.len());
+            let (authority, rest) = after.split_at(end);
+            let scheme = scheme.to_ascii_lowercase();
+            let (userinfo, hostport) = match authority.rsplit_once('@') {
+                Some((userinfo, hostport)) => (format!("{userinfo}@"), hostport),
+                None => (String::new(), authority),
+            };
+            let mut hostport = hostport.to_ascii_lowercase();
+            let default = match scheme.as_str() {
+                "http" => Some(":80"),
+                "https" => Some(":443"),
+                _ => None,
+            };
+            if let Some(port) = default.filter(|port| hostport.ends_with(port)) {
+                hostport.truncate(hostport.len() - port.len());
+            }
+            let rest = if rest.is_empty() || rest.starts_with(['?', '#']) {
+                format!("/{rest}")
+            } else {
+                rest.to_string()
+            };
+            (format!("{scheme}://{userinfo}{hostport}"), rest)
+        }
+        _ => (String::new(), target.to_string()),
+    };
+    format!("{head}{}", percent_encoding_normalized(&rest))
+}
+
+/// `s` with each `%XX` decoded where it names an unreserved character, and
+/// written with uppercase hex digits where it does not.
+// cite(RFC 3986 § 2.3): "unreserved  = ALPHA / DIGIT / "-" / "." / "_" / "~""
+fn percent_encoding_normalized(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let hex = |b: u8| (b as char).to_digit(16);
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                let octet = u8::try_from(h * 16 + l).unwrap_or(0);
+                if octet.is_ascii_alphanumeric() || b"-._~".contains(&octet) {
+                    out.push(char::from(octet));
+                } else {
+                    out.push('%');
+                    out.push(char::from(bytes[i + 1].to_ascii_uppercase()));
+                    out.push(char::from(bytes[i + 2].to_ascii_uppercase()));
+                }
+                i += 3;
+                continue;
+            }
+        }
+        let ch = s[i..].chars().next().expect("a char at a char boundary");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 /// A stored transaction, shared via `Arc` so the deques and every read clone a
 /// refcount bump rather than deep-copying the whole transaction. Reads hand
 /// these out; rules still observe `&HttpTransaction` through `TransactionHistory`.
@@ -119,7 +207,7 @@ impl StateStore {
     pub fn record_transaction(&self, tx: &crate::http_transaction::HttpTransaction) {
         let key = ResourceKey {
             client: tx.client.clone(),
-            resource: tx.request.uri.clone(),
+            resource: resource_key(&tx.request.uri),
         };
 
         let mut inner = self.inner.write();
@@ -189,7 +277,7 @@ impl StateStore {
     ) -> Option<SharedTransaction> {
         let key = ResourceKey {
             client: client.clone(),
-            resource: resource.to_string(),
+            resource: resource_key(resource),
         };
 
         // Newest by *timestamp*, which is not the deque's front — see
@@ -208,7 +296,7 @@ impl StateStore {
     pub fn get_history(&self, client: &ClientIdentifier, resource: &str) -> Vec<SharedTransaction> {
         let key = ResourceKey {
             client: client.clone(),
-            resource: resource.to_string(),
+            resource: resource_key(resource),
         };
 
         let mut entries: Vec<SharedTransaction> = self
@@ -240,13 +328,14 @@ impl StateStore {
         let mut entries = Vec::new();
         {
             let inner = self.inner.read();
-            let Some(clients) = inner.resource_index.get(resource) else {
+            let resource = resource_key(resource);
+            let Some(clients) = inner.resource_index.get(&resource) else {
                 return Vec::new();
             };
             for client in clients {
                 let key = ResourceKey {
                     client: client.clone(),
-                    resource: resource.to_string(),
+                    resource: resource.clone(),
                 };
                 if let Some(dq) = inner.store.get(&key) {
                     for tx in dq.iter() {
@@ -426,6 +515,57 @@ mod tests {
             IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)),
             "test-agent/1.0".to_string(),
         )
+    }
+
+    /// RFC 9110 § 4.2.3's equivalences each file a target under one name,
+    /// and the name is a fixed point, since a key the client index hands back
+    /// is looked up again.
+    #[rstest::rstest]
+    #[case::default_port("https://h.example:443/p", "https://h.example/p")]
+    #[case::http_default_port("http://h.example:80/p", "http://h.example/p")]
+    #[case::another_port_kept("https://h.example:8443/p", "https://h.example:8443/p")]
+    #[case::port_80_under_https_kept("https://h.example:80/p", "https://h.example:80/p")]
+    #[case::scheme_and_host_case("HTTPS://H.Example/P", "https://h.example/P")]
+    #[case::userinfo_keeps_its_case("http://Ann@H.example/p", "http://Ann@h.example/p")]
+    #[case::empty_path("https://h.example", "https://h.example/")]
+    #[case::empty_path_before_a_query("https://h.example?q=1", "https://h.example/?q=1")]
+    #[case::unreserved_decoded("https://h.example/%7Ep%2d", "https://h.example/~p-")]
+    #[case::reserved_kept_in_uppercase("https://h.example/a%2fb%3F", "https://h.example/a%2Fb%3F")]
+    #[case::origin_form("/a%7e?x", "/a~?x")]
+    #[case::not_a_uri("*", "*")]
+    #[case::a_stray_percent("https://h.example/50%", "https://h.example/50%")]
+    fn a_target_is_filed_under_its_normal_form(#[case] target: &str, #[case] key: &str) {
+        assert_eq!(resource_key(target), key);
+        assert_eq!(resource_key(key), key);
+    }
+
+    /// A conditional request spelling the resource another way reads the
+    /// history the first spelling recorded.
+    #[test]
+    fn two_spellings_of_one_resource_share_its_history() {
+        let store = StateStore::new(300, 10);
+        let client = make_client();
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"v1\"")]);
+        tx.client = client.clone();
+        tx.request.uri = "https://h.example/p".to_string();
+        store.record_transaction(&tx);
+        for spelling in [
+            "https://h.example:443/p",
+            "HTTPS://H.EXAMPLE/p",
+            "https://h.example/%70",
+        ] {
+            assert!(
+                store.get_previous(&client, spelling).is_some(),
+                "{spelling}"
+            );
+            assert_eq!(store.get_history(&client, spelling).len(), 1, "{spelling}");
+            assert_eq!(
+                store.get_history_for_resource(spelling).len(),
+                1,
+                "{spelling}"
+            );
+        }
     }
 
     #[test]
