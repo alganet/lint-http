@@ -378,7 +378,7 @@ fn missing_sentence(essence: &str) -> String {
     // these, so for such a response the stylesheet load is the whole of what
     // it guards.
     let guarded = if crate::helpers::media_type::JAVASCRIPT_MIME_TYPE_ESSENCES.contains(&essence) {
-        "to a stylesheet load, whose destination accepts only `text/css`, and which HTML \
+        "to a stylesheet load, whose destination accepts only `text/css` and for which HTML \
          already refuses any other type unless the page loading it is same-origin and in \
          quirks mode; a script load accepts it either way, since it is a JavaScript MIME type"
     } else if essence == "text/css" {
@@ -386,7 +386,7 @@ fn missing_sentence(essence: &str) -> String {
          stylesheet load accepts it either way"
     } else {
         "to a script load, whose destination accepts only a JavaScript MIME type, and to \
-         a stylesheet load, whose destination accepts only `text/css`, and which HTML \
+         a stylesheet load, whose destination accepts only `text/css` and for which HTML \
          already refuses any other type unless the page loading it is same-origin and in \
          quirks mode"
     };
@@ -517,12 +517,12 @@ mod tests {
     }
 
     #[rstest]
-    #[case(200, vec![("content-type", "text/html")], vec!["text/html"], true, Some("Response of type 'text/html' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a script load, whose destination accepts only a JavaScript MIME type, and to a stylesheet load, whose destination accepts only `text/css`, and which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode"))]
+    #[case(200, vec![("content-type", "text/html")], vec!["text/html"], true, Some("Response of type 'text/html' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a script load, whose destination accepts only a JavaScript MIME type, and to a stylesheet load, whose destination accepts only `text/css` and for which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode"))]
     #[case(200, vec![("content-type", "text/javascript"), ("x-content-type-options", "nosniff")], vec!["text/javascript"], false, None)]
     #[case(404, vec![("content-type", "text/html")], vec!["text/html"], false, None)]
     #[case(101, vec![("content-type", "text/html")], vec!["text/html"], false, None)]
     #[case(200, vec![("content-type", "image/png")], vec!["text/html"], false, None)]
-    #[case(200, vec![("content-type", "text/html; charset=utf-8")], vec!["text/html"], true, Some("Response of type 'text/html' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a script load, whose destination accepts only a JavaScript MIME type, and to a stylesheet load, whose destination accepts only `text/css`, and which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode"))]
+    #[case(200, vec![("content-type", "text/html; charset=utf-8")], vec!["text/html"], true, Some("Response of type 'text/html' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a script load, whose destination accepts only a JavaScript MIME type, and to a stylesheet load, whose destination accepts only `text/css` and for which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode"))]
     // A present header must enable the protection: the first value is matched
     // ASCII case-insensitively against `nosniff`.
     #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "foobar")], vec!["text/html"], true, Some("X-Content-Type-Options value 'foobar' does not enable nosniff (the value must be `nosniff`, case-insensitive)"))]
@@ -546,9 +546,9 @@ mod tests {
     // tell the operator the field protects the script. `application/x-javascript`
     // is a spelling in the set and not in the shipped list; the sentence reads
     // the set, not the list. `text/plain` is in neither group and draws both.
-    #[case(200, vec![("content-type", "text/javascript")], vec!["text/javascript"], true, Some("Response of type 'text/javascript' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a stylesheet load, whose destination accepts only `text/css`, and which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode; a script load accepts it either way, since it is a JavaScript MIME type"))]
-    #[case(200, vec![("content-type", "application/x-javascript")], vec!["application/x-javascript"], true, Some("Response of type 'application/x-javascript' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a stylesheet load, whose destination accepts only `text/css`, and which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode; a script load accepts it either way, since it is a JavaScript MIME type"))]
-    #[case(200, vec![("content-type", "text/plain")], vec!["text/plain"], true, Some("Response of type 'text/plain' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a script load, whose destination accepts only a JavaScript MIME type, and to a stylesheet load, whose destination accepts only `text/css`, and which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode"))]
+    #[case(200, vec![("content-type", "text/javascript")], vec!["text/javascript"], true, Some("Response of type 'text/javascript' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a stylesheet load, whose destination accepts only `text/css` and for which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode; a script load accepts it either way, since it is a JavaScript MIME type"))]
+    #[case(200, vec![("content-type", "application/x-javascript")], vec!["application/x-javascript"], true, Some("Response of type 'application/x-javascript' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a stylesheet load, whose destination accepts only `text/css` and for which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode; a script load accepts it either way, since it is a JavaScript MIME type"))]
+    #[case(200, vec![("content-type", "text/plain")], vec!["text/plain"], true, Some("Response of type 'text/plain' carries no `X-Content-Type-Options: nosniff`; with it, Fetch \u{a7}3.6.1 would refuse the response to a script load, whose destination accepts only a JavaScript MIME type, and to a stylesheet load, whose destination accepts only `text/css` and for which HTML already refuses any other type unless the page loading it is same-origin and in quirks mode"))]
     // Two field lines are a defect before either value is read: Fetch §3.6
     // gives the field one literal and no list alternative, so §5.3's exception
     // does not reach it. The first pair is the shape a real origin sends —
