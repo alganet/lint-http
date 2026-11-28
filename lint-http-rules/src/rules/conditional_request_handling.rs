@@ -89,11 +89,48 @@ impl Preconditions {
     fn entity_tag(&self) -> bool {
         self.if_none_match || self.if_match
     }
+}
 
-    /// Whether a precondition compares against a modification date.
-    fn date(&self) -> bool {
-        self.if_modified_since || self.if_unmodified_since
+/// Which validator an `If-Range` beside a `Range` names: § 13.1.5 tells an
+/// entity-tag from an HTTP-date by the first characters, and a value that is
+/// neither names no validator (the syntax rule's finding).
+///
+/// **Not one of [`Preconditions`]**, because those decide whether a `304` or a
+/// `412` was owed, and an `If-Range` produces neither: a false one is answered
+/// with the whole representation. What it shares with them is the one question
+/// [`ConditionalRequestHandling::validator_was_observed`] asks, whether the
+/// client could have been handed the validator it names; without a `Range` the
+/// field is ignored, and its presence is `conditional_headers_consistent`'s.
+// cite(RFC 9110 § 13.1.5): "A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false. Otherwise, the recipient SHOULD process the Range header field as requested."
+// cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an entity tag that is marked as weak."
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IfRangeValidator {
+    Tag,
+    Date,
+}
+
+fn if_range_validator(headers: &hyper::HeaderMap) -> Option<IfRangeValidator> {
+    if !headers.contains_key("range") {
+        return None;
     }
+    let lines = crate::helpers::headers::field_lines_as_written(headers, "if-range");
+    let value = crate::helpers::headers::trim_ows(lines.first()?);
+    if value.starts_with('"') || value.starts_with("W/") {
+        return Some(IfRangeValidator::Tag);
+    }
+    a_recipient_reads_a_date(value).then_some(IfRangeValidator::Date)
+}
+
+/// Whether a recipient reads a date from `value`: all three formats, and a
+/// wrong weekday most of them drop; a `UTC` zone or a day the month lacks it
+/// reads as nothing, whatever instant the sender meant.
+fn a_recipient_reads_a_date(value: &str) -> bool {
+    matches!(
+        crate::http_date::check_imf_fixdate(value),
+        Ok(())
+            | Err(crate::http_date::HttpDateDefect::ObsoleteFormat
+                | crate::http_date::HttpDateDefect::DayNameConflicting)
+    )
 }
 
 /// The two methods whose failed precondition is answered with 304 rather than
@@ -602,11 +639,13 @@ impl ConditionalRequestHandling {
     /// leaves out the one kind whose validators describe another.
     fn entity_tag_was_provided(
         headers: &hyper::HeaderMap,
+        fields: &[(&str, &str)],
         history: &crate::transaction_history::TransactionHistory,
         client: &crate::state::ClientIdentifier,
     ) -> bool {
-        let lines: Vec<String> = ["if-none-match", "if-match"]
+        let lines: Vec<String> = fields
             .iter()
+            .map(|(_, name)| *name)
             .flat_map(|name| crate::helpers::headers::field_lines_as_written(headers, name))
             .collect();
         !lines.is_empty()
@@ -649,11 +688,13 @@ impl ConditionalRequestHandling {
     /// both sides parse and on the text where either does not.
     fn last_modified_was_provided(
         headers: &hyper::HeaderMap,
+        fields: &[(&str, &str)],
         history: &crate::transaction_history::TransactionHistory,
         client: &crate::state::ClientIdentifier,
     ) -> bool {
-        let sent: Vec<String> = ["if-modified-since", "if-unmodified-since"]
+        let sent: Vec<String> = fields
             .iter()
+            .map(|(_, name)| *name)
             .filter_map(|name| crate::helpers::headers::get_header_str(headers, name))
             .map(|v| v.trim().to_string())
             .collect();
@@ -725,10 +766,20 @@ impl ConditionalRequestHandling {
         &self,
         tx: &crate::http_transaction::HttpTransaction,
         sent: &Preconditions,
+        ranged: Option<IfRangeValidator>,
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
-        let names_tag = sent.entity_tag() && Self::names_an_entity_tag(&tx.request.headers);
+        // The entity-tag fields this request names a validator in: the two
+        // preconditions, and an `If-Range` whose value is a tag.
+        let mut tags: Vec<(&str, &str)> = Vec::new();
+        if sent.entity_tag() && Self::names_an_entity_tag(&tx.request.headers) {
+            tags.extend([("If-None-Match", "if-none-match"), ("If-Match", "if-match")]);
+        }
+        if ranged == Some(IfRangeValidator::Tag) {
+            tags.push(("If-Range", "if-range"));
+        }
+        let names_tag = !tags.is_empty();
         // A date field names a validator only where its recipient reads a date
         // from it: one that is no valid HTTP-date is ignored (§ 13.1.3,
         // § 13.1.4), conditions on nothing, and is the syntax rule's finding.
@@ -736,7 +787,7 @@ impl ConditionalRequestHandling {
         // a `UTC` zone or a thirty-first of September it reads as nothing,
         // whatever instant the sender meant.
         // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates)."
-        let dated: Vec<(&str, &str)> = [
+        let mut dated: Vec<(&str, &str)> = [
             ("If-Modified-Since", "if-modified-since"),
             ("If-Unmodified-Since", "if-unmodified-since"),
         ]
@@ -745,24 +796,26 @@ impl ConditionalRequestHandling {
             crate::helpers::headers::field_lines_as_written(&tx.request.headers, name)
                 .first()
                 .is_some_and(|line| {
-                    matches!(
-                        crate::http_date::check_imf_fixdate(crate::helpers::headers::trim_ows(
-                            line
-                        )),
-                        Ok(())
-                            | Err(crate::http_date::HttpDateDefect::ObsoleteFormat
-                                | crate::http_date::HttpDateDefect::DayNameConflicting)
-                    )
+                    a_recipient_reads_a_date(crate::helpers::headers::trim_ows(line))
                 })
         })
         .collect();
-        let names_date = sent.date() && !dated.is_empty();
+        if ranged == Some(IfRangeValidator::Date) {
+            dated.push(("If-Range", "if-range"));
+        }
+        let names_date = !dated.is_empty();
 
         // A validator this exchange did provide is not one it never provided,
         // whatever the most recent response happens to carry.
-        if (names_tag && Self::entity_tag_was_provided(&tx.request.headers, history, &tx.client))
+        if (names_tag
+            && Self::entity_tag_was_provided(&tx.request.headers, &tags, history, &tx.client))
             || (names_date
-                && Self::last_modified_was_provided(&tx.request.headers, history, &tx.client))
+                && Self::last_modified_was_provided(
+                    &tx.request.headers,
+                    &dated,
+                    history,
+                    &tx.client,
+                ))
         {
             return None;
         }
@@ -777,18 +830,17 @@ impl ConditionalRequestHandling {
         // two about a value say what the history did carry beside it: a
         // different tag and no tag at all are different things to look at,
         // and one sentence for every value that triggers it answered neither.
-        const TAGS: &[(&str, &str)] =
-            &[("If-None-Match", "if-none-match"), ("If-Match", "if-match")];
 
         // The one statement here about the observer rather than the sender:
         // nothing was recorded for this resource, so there was nothing for a
         // validator to have come from.
         if !history.responses().any(|(t, _)| t.client == tx.client) {
-            let fields: Vec<(&str, &str)> = [(names_tag, TAGS), (names_date, dated.as_slice())]
-                .into_iter()
-                .filter(|(asked, _)| *asked)
-                .flat_map(|(_, fields)| fields.iter().copied())
-                .collect();
+            let fields: Vec<(&str, &str)> =
+                [(names_tag, tags.as_slice()), (names_date, dated.as_slice())]
+                    .into_iter()
+                    .filter(|(asked, _)| *asked)
+                    .flat_map(|(_, fields)| fields.iter().copied())
+                    .collect();
             return Some(ctx.by_client().report_with(
                 &CONDITIONAL_VALIDATOR_MISSING,
                 format!(
@@ -824,7 +876,7 @@ impl ConditionalRequestHandling {
                 &CONDITIONAL_VALIDATOR_MISSING,
                 format!(
                     "{} names an entity-tag that no response for this resource carried; {seen}",
-                    Self::written(&tx.request.headers, TAGS)
+                    Self::written(&tx.request.headers, &tags)
                 ),
             ));
         }
@@ -1677,10 +1729,11 @@ impl Rule for ConditionalRequestHandling {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         let sent = Preconditions::of(&tx.request.headers);
+        let ranged = if_range_validator(&tx.request.headers);
         // Asked before the early return below: a `304` to a request with no
         // precondition at all is one of the two shapes it reports.
         let unsolicited = self.not_modified_was_solicited(tx, &sent, ctx);
-        if !sent.any() {
+        if !sent.any() && ranged.is_none() {
             return Vec::from_iter(unsolicited);
         }
         // Two peers, two findings, and neither stands in for the other. The
@@ -1698,7 +1751,7 @@ impl Rule for ConditionalRequestHandling {
         // asks the whole history, where a write still in flight is a reason
         // not to say what the resource's tag was.
         let mut out = Vec::new();
-        out.extend(self.validator_was_observed(tx, &sent, &history.handed_to(tx), ctx));
+        out.extend(self.validator_was_observed(tx, &sent, ranged, &history.handed_to(tx), ctx));
         // The two `304` readings are exclusive by § 13.2.2, which evaluates
         // `If-Modified-Since` only where `If-None-Match` is absent.
         // The origin readings are exclusive: the two `304` ones by § 13.2.2,
@@ -2330,6 +2383,47 @@ mod tests {
             reported,
             "{field}: {value:?}: {found:?}"
         );
+    }
+
+    /// An `If-Range` beside a `Range` names a validator as the preconditions
+    /// do, and one no response for the resource carried is the same defect:
+    /// the client could not have been handed it. Without a `Range` the field
+    /// is ignored, and a value that is neither a tag nor a date names nothing.
+    #[rstest]
+    #[case::tag_nothing_recorded(vec![], &[("range", "bytes=10-"), ("if-range", "\"v1\"")], Some("If-Range: \"v1\" conditions on a validator, and no previous response"))]
+    #[case::tag_another_recorded(vec![make_prev_with_headers(&[("etag", "\"v2\"")])], &[("range", "bytes=10-"), ("if-range", "\"v1\"")], Some("If-Range: \"v1\" names an entity-tag that no response for this resource carried; the most recent ETag for it was \"v2\""))]
+    #[case::tag_handed(vec![make_prev_with_headers(&[("etag", "\"v1\"")])], &[("range", "bytes=10-"), ("if-range", "\"v1\"")], None)]
+    #[case::date_nothing_recorded(vec![], &[("range", "bytes=10-"), ("if-range", "Wed, 21 Oct 2015 07:28:00 GMT")], Some("If-Range: Wed, 21 Oct 2015 07:28:00 GMT conditions on a validator"))]
+    #[case::date_handed(vec![make_prev_with_headers(&[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")])], &[("range", "bytes=10-"), ("if-range", "Wed, 21 Oct 2015 07:28:00 GMT")], None)]
+    #[case::no_range(vec![], &[("if-range", "\"v1\"")], None)]
+    #[case::neither_tag_nor_date(vec![], &[("range", "bytes=10-"), ("if-range", "v1")], None)]
+    fn an_if_range_validator_is_one_the_client_was_handed(
+        #[case] prev: Vec<crate::http_transaction::HttpTransaction>,
+        #[case] request: &[(&str, &str)],
+        #[case] expected: Option<&str>,
+    ) {
+        let history = crate::transaction_history::TransactionHistory::from_transactions(prev);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(request);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let missing: Vec<_> = found
+            .iter()
+            .filter(|v| v.violation == "conditional_validator_missing")
+            .collect();
+        match expected {
+            None => assert!(missing.is_empty(), "{missing:?}"),
+            Some(text) => {
+                assert_eq!(missing.len(), 1, "{found:?}");
+                assert!(missing[0].message.contains(text), "{}", missing[0].message);
+            }
+        }
     }
 
     #[test]

@@ -183,6 +183,12 @@ defects! {
     /// carried, or a date conditional naming an instant no `Last-Modified`
     /// stated.
     ///
+    /// **An `If-Range` beside a `Range` is read the same way**, by the
+    /// validator its first characters name (§ 13.1.5): it is not a
+    /// precondition, since a false one is answered with the whole
+    /// representation rather than a `304` or a `412`, but the validator it
+    /// names is one the client was handed or one it could not have been.
+    ///
     /// **The one entry in this subject that names no sentence, and the reason
     /// is that there is none.** RFC 9110 states no requirement that a client
     /// have previously received the validator it conditions on, and a client
