@@ -482,9 +482,10 @@ pub fn request_refuses_entry(request: &hyper::HeaderMap, current_age: i64, lifet
 /// **The walk stops rather than skips.** The invalidating exchange takes every
 /// entry stored before it, and a response stored after it is an entry again,
 /// so the walk reads down the history until it meets one and no further. The
-/// history is already this client's and this target URI's, which is the URI
-/// § 4.4's MUST names; the other URIs it lets a cache invalidate are a MAY,
-/// and a walk scoped to one URI cannot see them.
+/// history is this client's exchanges with the target URI, the one § 4.4's
+/// MUST names, and over [`target_and_writes_naming_it`] also the writes
+/// elsewhere naming it, the URIs its MAY lets a cache invalidate: either
+/// stops the walk.
 ///
 /// The same walk answers which earlier responses still describe the current
 /// representation, for a reader that compares one with a later response: the
