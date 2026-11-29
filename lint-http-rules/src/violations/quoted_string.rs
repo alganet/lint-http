@@ -19,8 +19,8 @@
 //! whose `qdtext` admits the backslash, so `"C:\tmp\"` closes at its last
 //! DQUOTE there and never closes here. Those fields — `Keep-Alive`,
 //! `Content-Disposition`, `Strict-Transport-Security`, `Accept-Patch` — are
-//! judged a second time with every such backslash read as `qdtext`
-//! ([`judged_with_backslash_as_qdtext`]), and a value either reading derives
+//! judged again with such backslashes read as `qdtext`, every one or some
+//! ([`judged_with_backslash_as_qdtext`]), and a value any reading derives
 //! draws none of these entries. `Sec-WebSocket-Extensions` is the one other
 //! field read here in RFC 2616's notation, and needs no second reading: RFC
 //! 6455 § 9.1 has a quoted value unescape to a `token`, and one whose string

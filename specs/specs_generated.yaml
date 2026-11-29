@@ -5682,9 +5682,9 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 431
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 292
+      line: 293
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 327
+      line: 328
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 199
   - label: accept_patch_header_valid (3)
@@ -5706,7 +5706,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 102
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 98
+      line: 99
   - label: accept_patch_header_valid (5)
     section: § 3.1
     snippet: The Accept-Patch header specifies a comma-separated listing of media-types (with optional parameters) as defined by [RFC2616], Section 3.7.
@@ -5716,7 +5716,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 405
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 99
+      line: 100
   - label: accept_patch_header_valid (6)
     section: § 3.1
     snippet: The presence of the Accept-Patch header in response to any method is an implicit indication that PATCH is allowed on the resource identified by the Request-URI.
@@ -5724,7 +5724,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 398
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 273
+      line: 274
   - label: accept_patch_header_valid (7)
     section: § 3.1
     snippet: This specification introduces a new response header Accept-Patch used to specify the patch document formats accepted by the server.
@@ -5752,7 +5752,7 @@ sources:
     snippet: The presence of a specific patch document format in this header indicates that that specific format is allowed on the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 281
+      line: 282
     - file: lint-http-rules/src/violations/accept_patch.rs
       line: 100
   - label: patch_partial_update
@@ -7856,13 +7856,13 @@ sources:
     snippet: The delta-seconds production is specified in [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
-      line: 105
+      line: 106
   - label: strict_transport_security_redirect_present (2)
     section: § 7.2
     snippet: If an HSTS Host receives an HTTP request message over a non-secure transport, it SHOULD send an HTTP response message containing a status code indicating a permanent redirect, such as status code 301 (Section 10.3.2 of [RFC2616]), and a Location header field value containing either the HTTP request's original Effective Request URI (see Section 9 ("Constructing an Effective Request URI")) altered as necessary to have a URI scheme of "https", or a URI generated according to local policy with a URI scheme of "https".
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
-      line: 191
+      line: 192
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 341
   - label: strict_transport_security_redirect_present (3)
@@ -7870,7 +7870,7 @@ sources:
     snippet: If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
-      line: 75
+      line: 76
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 294
   - label: strict_transport_security_redirect_present (4)
@@ -7878,7 +7878,7 @@ sources:
     snippet: If the substring matching the host production from the Request-URI (of the message to which the host responded) syntactically matches the IP-literal or IPv4address productions from Section 3.2.2 of [RFC3986], then the UA MUST NOT note this host as a Known HSTS Host.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
-      line: 134
+      line: 135
   - label: strict_transport_security_valid
     section: § 6.1
     snippet: All directives MUST appear only once in an STS header field.
@@ -10364,7 +10364,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 251
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 242
+      line: 243
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 161
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
@@ -11798,7 +11798,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 250
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 241
+      line: 242
   - label: context_fields_direction
     section: § 10.1
     snippet: The request header fields below provide additional information about the request context, including information about the user, user agent, and resource behind the request.
@@ -13870,7 +13870,7 @@ sources:
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 191
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 258
+      line: 259
     - file: lint-http-rules/src/rules/server_header_product_valid.rs
       line: 184
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
@@ -14034,7 +14034,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 313
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 308
+      line: 309
     - file: lint-http-rules/src/violations/media_range.rs
       line: 71
     - file: lint-http-rules/src/violations/media_type.rs
@@ -14132,7 +14132,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 612
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 101
+      line: 102
     - file: lint-http-rules/src/violations/parameter.rs
       line: 100
   - label: lint-http-rules/src/helpers/media_type.rs (7)
@@ -14198,7 +14198,7 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 328
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 100
+      line: 101
   - label: media-type grammar
     section: § 8.3.1
     snippet: media-type = type "/" subtype parameters
@@ -14516,7 +14516,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 363
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 227
+      line: 228
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 148
     - file: lint-http-rules/src/rules/post_creates_resource.rs
@@ -15340,19 +15340,19 @@ sources:
     snippet: When content negotiation preferences are sent in a server's response, the listed preferences are called "request content negotiation" because they intend to influence selection of an appropriate content for subsequent requests to that resource.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 325
+      line: 326
   - label: patch_method_content_type_match (2)
     section: § 12.4.3
     snippet: If no wildcard is present, values that are not explicitly mentioned in the field are considered unacceptable.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 326
+      line: 327
   - label: patch_method_content_type_match (3)
     section: § 12.4.3
     snippet: Most of these header fields, where indicated, define a wildcard value ("*") to select unspecified values.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 307
+      line: 308
   - label: patch_method_content_type_match (4)
     section: § 8.3.1
     snippet: The presence or absence of a parameter might be significant to the processing of a media type, depending on its definition within the media type registry.
