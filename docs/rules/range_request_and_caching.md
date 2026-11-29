@@ -26,7 +26,7 @@ Where the stored response carried only a `Last-Modified` date the rule is silent
 
 - [conditional_entity_tag_missing](../violations/conditional_entity_tag_missing.md) — A revalidating request omits the entity tags it holds
 - [conditional_validator_conflicting](../violations/conditional_validator_conflicting.md) — A precondition names a validator older than the last one seen
-- [if_range_validator_date_forbidden](../violations/if_range_validator_date_forbidden.md) — If-Range carries a date for a representation with an entity tag
+- [if_range_validator_date_forbidden](../violations/if_range_validator_date_forbidden.md) — If-Range carries a date the client may not send: it holds an entity tag, or the date is not a strong validator
 
 ## Specifications
 

@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # if_range_validator_date_forbidden
 
-If-Range carries a date for a representation with an entity tag
+If-Range carries a date the client may not send: it holds an entity tag, or the date is not a strong validator
 
 ## Message
 
@@ -24,7 +24,7 @@ A **`MUST`** binding the sender of the message, so a finding here reports at `er
 
 ```toml
 [violations.if_range_validator_date_forbidden]
-# If-Range carries a date for a representation with an entity tag
+# If-Range carries a date the client may not send: it holds an entity tag, or the date is not a strong validator
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 ```

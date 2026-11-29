@@ -125,6 +125,14 @@ defects! {
     /// only conforming `If-Range` is no `If-Range`. That a weak validator lets
     /// no fragments be combined is a true sentence about a different entry.
     ///
+    /// **The sentence has two conjuncts, and the second was read by nothing.**
+    /// A client with no entity tag may send the date only if it is a strong
+    /// validator, and § 8.8.2.2 lets a client deduce that only from its entry's
+    /// `Date` lying at least a second after the `Last-Modified`. So the date of
+    /// an entry with no `Date`, or with one under a second later, is reported
+    /// too, naming which: two representations within that second share the
+    /// date, and a range of the newer one completes bytes of the older.
+    ///
     /// `error`, with its siblings and off the same keyword: this is § 13.1.5's
     /// third client-side MUST NOT, and the quote below carries it. It did not,
     /// and that is worth knowing — the document wraps the field name at its
@@ -138,7 +146,7 @@ defects! {
     // cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2."
     IF_RANGE_VALIDATOR_DATE_FORBIDDEN = {
         id: "if_range_validator_date_forbidden",
-        title: "If-Range carries a date for a representation with an entity tag",
+        title: "If-Range carries a date the client may not send: it holds an entity tag, or the date is not a strong validator",
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9110_13_1_5],

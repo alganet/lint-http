@@ -266,12 +266,21 @@ impl Rule for RangeRequestAndCaching {
             // cite(RFC 9111 § 4.3.1): "It then updates that request with one or more precondition header fields.  These contain validator metadata sourced from a stored response(s) that has the same URI."
             // cite(RFC 9111 § 4.3.1): "Typically, this will include only the stored response(s) that has the same cache key, although a cache is allowed to validate a response that it cannot choose with the request header fields it is sending"
             let mut newest_validators: Option<(Option<String>, Option<String>)> = None;
+            // The same entry's `Date`, which § 8.8.2.2 reads beside its
+            // `Last-Modified` to say whether the date is a strong validator.
+            let mut newest_date: Option<String> = None;
             for past in history.iter().filter(|past| is_entry(past, req)) {
                 if let Some(resp) = &past.response {
                     let (etag, last_modified) =
                         crate::helpers::validator::extract_validators_from_response(&resp.headers);
                     if etag.is_some() || last_modified.is_some() {
                         newest_validators = Some((etag, last_modified));
+                        // As written: a line holding an octet `to_str` refuses is
+                        // still a Date that was sent, and names no instant.
+                        newest_date = crate::helpers::headers::first_field_line_as_written(
+                            &resp.headers,
+                            "date",
+                        );
                         break;
                     }
                 }
@@ -284,8 +293,26 @@ impl Rule for RangeRequestAndCaching {
             // reported the silence would be inventing the modal.
             // cite(RFC 9111 § 4.3.1): "SHOULD send the Last-Modified value (using If-Modified-Since) if the request is not for a subrange, a single stored response is being validated, and that response contains a Last-Modified value."
             // cite(RFC 9111 § 4.3.1): "MAY send the Last-Modified value (using If-Unmodified-Since or If-Range) if the request is for a subrange, a single stored response is being validated, and that response contains only a Last-Modified value (not an entity tag)."
-            let (stored_etag, _stored_last_modified) = newest_validators?;
-            let stored_etag = stored_etag?;
+            let (stored_etag, stored_last_modified) = newest_validators?;
+            // No entity tag, so the client may send the date, and § 13.1.5's
+            // other conjunct is the one left to ask: that the date be strong.
+            let Some(stored_etag) = stored_etag else {
+                let if_range = req.headers.get("if-range").map(|raw| {
+                    crate::helpers::headers::trim_ows(
+                        &crate::helpers::headers::field_line_as_written(raw),
+                    )
+                    .to_string()
+                })?;
+                let why = weak_date(
+                    &if_range,
+                    stored_last_modified.as_deref()?,
+                    newest_date.as_deref(),
+                )?;
+                // cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2."
+                return Some(ctx.report_with(&IF_RANGE_VALIDATOR_DATE_FORBIDDEN, format!(
+                    "If-Range carries the date '{if_range}', which is not a strong validator: the response that handed this client that Last-Modified {why}, and a Last-Modified used in If-Range is strong only where the client's entry has a Date at least one second after it; two representations within that second share the date, so the range sent may belong to another one than the bytes the client holds"
+                )));
+            };
 
             // A malformed stored tag is the server's defect and `etag_syntax`
             // reports it there. Asking the client to echo it would be this rule
@@ -486,6 +513,36 @@ impl Rule for RangeRequestAndCaching {
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &RangeRequestAndCaching;
+
+/// Why the date an `If-Range` carries is not a strong validator, or `None`
+/// where it is, or where it is not the date the client's entry holds (a date
+/// no response handed it is `conditional_validator_missing`'s question).
+///
+/// A client's date is strong only through § 8.8.2.2's second rule: its entry
+/// has a `Date` at least one second after the `Last-Modified`. No `Date`, one
+/// that names no instant, or one under a second later leaves it weak.
+// cite(RFC 9110 § 8.8.2.2): "A Last-Modified time, when used as a validator in a request, is implicitly weak unless it is possible to deduce that it is strong, using the following rules:"
+// cite(RFC 9110 § 8.8.2.2): "That cache entry includes a Date value which is at least one second after the Last-Modified value and the client has reason to believe that they were generated by the same clock or that there is enough difference between the Last-Modified and Date values to make clock synchronization issues unlikely;"
+fn weak_date(if_range: &str, last_modified: &str, date: Option<&str>) -> Option<String> {
+    if if_range.starts_with("W/") || if_range.chars().take(3).any(|c| c == '"') {
+        return None;
+    }
+    let sent = crate::http_date::parse_http_date_to_datetime(if_range).ok()?;
+    let stored = crate::http_date::parse_http_date_to_datetime(last_modified).ok()?;
+    if sent != stored {
+        return None;
+    }
+    let Some(date) = date else {
+        return Some("carries no Date".to_string());
+    };
+    let Ok(at) = crate::http_date::parse_http_date_to_datetime(date) else {
+        return Some(format!("carries a Date, '{date}', that names no instant"));
+    };
+    // The difference, not `stored + 1s`: an addition past chrono's last instant
+    // panics, and a subtraction of two instants it holds does not.
+    (at.signed_duration_since(stored) < chrono::Duration::seconds(1))
+        .then(|| format!("carries Date '{date}', less than one second after it"))
+}
 
 #[cfg(test)]
 mod tests {
@@ -961,14 +1018,19 @@ mod tests {
 
     /// The other direction of the same sentence, and the reason widening the
     /// premise does not widen the claim: a client that was never given an entity
-    /// tag is the client the date is *permitted* to.
+    /// tag is the client the date is *permitted* to, where the date is strong
+    /// (its entry's `Date` a second or more after it; the next test asks the
+    /// rest of that conjunct).
     #[test]
     fn a_date_in_if_range_is_permitted_to_a_client_with_no_tag() {
         for earlier in [
             &[][..],
             &[(
                 200,
-                &[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")][..],
+                &[
+                    ("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT"),
+                    ("date", "Thu, 22 Oct 2015 07:28:00 GMT"),
+                ][..],
             )][..],
         ] {
             let (tx, history) = sequence(
@@ -980,6 +1042,47 @@ mod tests {
             );
             assert!(judge(&tx, &history).is_none());
         }
+    }
+
+    /// § 13.1.5's second conjunct: a client with no entity tag sends the date
+    /// only where it is strong, and § 8.8.2.2 lets a client deduce that only
+    /// from its entry's `Date` lying at least a second after the
+    /// `Last-Modified`. A date that is not the entry's is another entry's
+    /// question.
+    #[rstest::rstest]
+    #[case::no_date(&[], Some("carries no Date"))]
+    #[case::same_second(&[("date", "Wed, 21 Oct 2015 07:28:00 GMT")], Some("less than one second after it"))]
+    #[case::a_second_later(&[("date", "Wed, 21 Oct 2015 07:28:01 GMT")], None)]
+    #[case::unreadable_date(&[("date", "yesterday")], Some("names no instant"))]
+    fn a_date_in_if_range_must_be_a_strong_validator(
+        #[case] date: &[(&str, &str)],
+        #[case] expected: Option<&str>,
+    ) {
+        let mut stored = vec![("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")];
+        stored.extend_from_slice(date);
+        let (tx, history) = sequence(
+            &[(200, &stored)],
+            &[
+                ("range", "bytes=0-0"),
+                ("if-range", "Wed, 21 Oct 2015 07:28:00 GMT"),
+            ],
+        );
+        match expected {
+            None => assert!(judge(&tx, &history).is_none()),
+            Some(why) => {
+                let v = judge(&tx, &history).expect("a weak date");
+                assert_eq!(v.violation, "if_range_validator_date_forbidden");
+                assert!(v.message.contains(why), "{}", v.message);
+            }
+        }
+        let (tx, history) = sequence(
+            &[(200, &stored)],
+            &[
+                ("range", "bytes=0-0"),
+                ("if-range", "Tue, 20 Oct 2015 07:28:00 GMT"),
+            ],
+        );
+        assert!(judge(&tx, &history).is_none(), "not the entry's date");
     }
 
     /// **A weak stored tag is where the two sentences part.** § 8.8.3 writes
