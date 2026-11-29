@@ -220,6 +220,21 @@ impl TransactionHistory {
         }
     }
 
+    /// The entries, and the exchanges in flight, that satisfy `keep`, in the
+    /// order they were held.
+    pub fn filtered(&self, keep: impl Fn(&HttpTransaction) -> bool) -> Self {
+        let kept = |txs: &[Arc<HttpTransaction>]| {
+            txs.iter()
+                .filter(|tx| keep(tx))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        Self {
+            entries: kept(&self.entries),
+            in_flight: kept(&self.in_flight),
+        }
+    }
+
     /// Number of entries in the history.
     pub fn len(&self) -> usize {
         self.entries.len()

@@ -14674,7 +14674,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 80
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 534
+      line: 604
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 269
   - label: lint-http-rules/src/helpers/stored_response.rs (2)
@@ -17199,13 +17199,13 @@ sources:
     snippet: the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 262
+      line: 265
   - label: immutable_cache_never_stale (3)
     section: § 5.2.2.5
     snippet: The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 261
+      line: 264
   - label: lint-http-rules/src/helpers/cache_control.rs
     section: § 1.2.2
     snippet: If a cache receives a delta-seconds value greater than the greatest integer it can represent, or if any of its subsequent calculations overflows, the cache MUST consider the value to be 2147483648
@@ -17622,17 +17622,29 @@ sources:
       line: 500
   - label: lint-http-rules/src/helpers/stored_response.rs (19)
     section: § 4.4
+    snippet: A cache MAY invalidate other URIs when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown). In particular, the URI(s) in the Location and Content-Location response header fields (if present)
+    cited_by:
+    - file: lint-http-rules/src/helpers/stored_response.rs
+      line: 534
+  - label: lint-http-rules/src/helpers/stored_response.rs (20)
+    section: § 4.4
     snippet: A cache MUST invalidate the target URI (Section 7.1 of [HTTP]) when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 499
-  - label: lint-http-rules/src/helpers/stored_response.rs (20)
+  - label: lint-http-rules/src/helpers/stored_response.rs (21)
+    section: § 4.4
+    snippet: However, a cache MUST NOT trigger an invalidation under these conditions if the origin (Section 4.3.1 of [HTTP]) of the URI to be invalidated differs from that of the target URI (Section 7.1 of [HTTP]).
+    cited_by:
+    - file: lint-http-rules/src/helpers/stored_response.rs
+      line: 535
+  - label: lint-http-rules/src/helpers/stored_response.rs (22)
     section: § 4.4
     snippet: in need of a mandatory validation before they can be sent in response to a subsequent request
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 79
-  - label: lint-http-rules/src/helpers/stored_response.rs (21)
+  - label: lint-http-rules/src/helpers/stored_response.rs (23)
     section: § 5.2.1.1
     snippet: The max-age request directive indicates that the client prefers a response whose age is less than or equal to the specified number of seconds.
     cited_by:
@@ -17640,13 +17652,13 @@ sources:
       line: 470
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 503
-  - label: lint-http-rules/src/helpers/stored_response.rs (22)
+  - label: lint-http-rules/src/helpers/stored_response.rs (24)
     section: § 5.2.1.3
     snippet: The min-fresh request directive indicates that the client prefers a response whose freshness lifetime is no less than its current age plus the specified time in seconds.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 471
-  - label: lint-http-rules/src/helpers/stored_response.rs (23)
+  - label: lint-http-rules/src/helpers/stored_response.rs (25)
     section: § 5.2.1.4
     snippet: The no-cache request directive indicates that the client prefers a stored response not be used to satisfy the request without successful validation on the origin server.
     cited_by:
@@ -17654,7 +17666,7 @@ sources:
       line: 444
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 561
-  - label: lint-http-rules/src/helpers/stored_response.rs (24)
+  - label: lint-http-rules/src/helpers/stored_response.rs (26)
     section: § 5.2.1.5
     snippet: The no-store request directive indicates that a cache MUST NOT store any part of either this request or any response to it.
     cited_by:
@@ -17666,7 +17678,7 @@ sources:
       line: 225
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 160
-  - label: lint-http-rules/src/helpers/stored_response.rs (25)
+  - label: lint-http-rules/src/helpers/stored_response.rs (27)
     section: § 5.3
     snippet: A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired").
     cited_by:
@@ -17684,7 +17696,7 @@ sources:
       line: 355
     - file: lint-http-rules/src/violations/expires.rs
       line: 182
-  - label: lint-http-rules/src/helpers/stored_response.rs (26)
+  - label: lint-http-rules/src/helpers/stored_response.rs (28)
     section: § 5.4
     snippet: The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request
     cited_by:
