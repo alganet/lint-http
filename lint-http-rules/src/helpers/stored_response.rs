@@ -516,6 +516,57 @@ pub fn responses_since_invalidation(
     })
 }
 
+/// Whether a `HEAD` answered `200` after `entry` made a cache consider it
+/// stale: one the stored response could have been chosen for, whose
+/// response matches it in no validator field it received, or states another
+/// `Content-Length`.
+///
+/// **A `HEAD` freshens or stales the `GET` entry it could have been
+/// answered from.** § 4.3.5 has a cache update each stored response a `HEAD`
+/// matches and consider stale each it does not, so an entry fresh by its own
+/// `max-age` was stale once a `HEAD` came back with another tag, and the
+/// revalidation that followed was owed, not early. The readers that report
+/// an early revalidation asked only the entry's lifetime.
+///
+/// A `HEAD` answer carrying neither validator matches in none, and stales
+/// the entry: the sentence asks for a match and there is none to find. What
+/// a caller loses by that reading is a finding, never a false one.
+// cite(RFC 9111 § 4.3.5): "When a cache makes an inbound HEAD request for a target URI and receives a 200 (OK) response, the cache SHOULD update or invalidate each of its stored GET responses that could have been chosen for that request (see Section 4.1)."
+// cite(RFC 9111 § 4.3.5): "For each of the stored responses that could have been chosen, if the stored response and HEAD response have matching values for any received validator fields (ETag and Last-Modified) and, if the HEAD response has a Content-Length header field, the value of Content-Length matches that of the stored response, the cache SHOULD update the stored response as described below; otherwise, the cache SHOULD consider the stored response to be stale."
+pub fn staled_by_a_head(
+    history: &crate::transaction_history::TransactionHistory,
+    entry: &crate::http_transaction::HttpTransaction,
+    stored: &crate::http_transaction::ResponseInfo,
+) -> bool {
+    let value = |headers: &hyper::HeaderMap, name: &str| {
+        super::headers::field_lines_as_written(headers, name)
+            .into_iter()
+            .next()
+            .map(|v| super::headers::trim_ows(&v).to_string())
+    };
+    let matches = |head: &crate::http_transaction::ResponseInfo| {
+        let validator = ["etag", "last-modified"].into_iter().any(|name| {
+            value(&head.headers, name)
+                .is_some_and(|v| value(&stored.headers, name).as_ref() == Some(&v))
+        });
+        let length = value(&head.headers, "content-length")
+            .is_none_or(|v| value(&stored.headers, "content-length").as_ref() == Some(&v));
+        validator && length
+    };
+    history
+        .responses()
+        .take_while(|(past, _)| past.id != entry.id)
+        .filter(|(past, resp)| past.request.method == "HEAD" && resp.status == 200)
+        .filter(|(past, _)| {
+            selecting_fields_match(
+                &entry.request.headers,
+                &stored.headers,
+                &past.request.headers,
+            )
+        })
+        .any(|(_, head)| !matches(head))
+}
+
 /// `request`'s target's own exchanges in a history of its origin, newest
 /// first, and every non-error response to an unsafe method elsewhere whose
 /// `Location` or `Content-Location` names that target.
@@ -617,6 +668,52 @@ pub fn own_responses_since_replacement<'h>(
 
 #[cfg(test)]
 mod tests {
+
+    /// A `HEAD` 200 after the entry stales it where no received validator
+    /// matches or its length differs; one matching in any validator with the
+    /// same length, one answered `404`, and one before the entry do not.
+    #[rstest::rstest]
+    #[case(200, &[("etag", "\"v2\"")], true, true)]
+    #[case(200, &[("etag", "\"v1\"")], true, false)]
+    #[case(200, &[("etag", "\"v1\""), ("content-length", "12")], true, true)]
+    #[case(200, &[("etag", "\"v1\""), ("content-length", "11")], true, false)]
+    #[case(200, &[("etag", "\"v2\""), ("last-modified", "Sat, 26 Sep 2026 09:00:00 GMT")], true, false)]
+    #[case(200, &[], true, true)]
+    #[case(404, &[("etag", "\"v2\"")], true, false)]
+    #[case(200, &[("etag", "\"v2\"")], false, false)]
+    fn a_head_since_the_entry_stales_it_where_nothing_matches(
+        #[case] status: u16,
+        #[case] head_headers: &[(&str, &str)],
+        #[case] after: bool,
+        #[case] stale: bool,
+    ) {
+        let at = |method: &str, status: u16, headers: &[(&str, &str)], s: i64| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(status, headers);
+            tx.request.method = method.to_string();
+            tx.timestamp += chrono::Duration::seconds(s);
+            tx
+        };
+        let entry = at(
+            "GET",
+            200,
+            &[
+                ("etag", "\"v1\""),
+                ("last-modified", "Sat, 26 Sep 2026 09:00:00 GMT"),
+                ("content-length", "11"),
+            ],
+            0,
+        );
+        let head = at("HEAD", status, head_headers, if after { 5 } else { -5 });
+        // Newest first, which is the order `TransactionHistory` holds.
+        let held = if after {
+            vec![head, entry.clone()]
+        } else {
+            vec![entry.clone(), head]
+        };
+        let history = crate::transaction_history::TransactionHistory::from_transactions(held);
+        let stored = entry.response.as_ref().expect("a response");
+        assert_eq!(super::staled_by_a_head(&history, &entry, stored), stale);
+    }
 
     /// A write elsewhere is kept where its non-error answer names the target
     /// in `Location` or `Content-Location`, relative or absolute on the
