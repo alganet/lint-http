@@ -4287,7 +4287,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 191
     - file: lint-http-core/src/http_date.rs
-      line: 947
+      line: 948
   - label: lint-http-core/src/http_date.rs (2)
     section: § 3.3.1
     snippet: date1        = 2DIGIT SP month SP 4DIGIT
@@ -5265,9 +5265,9 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 210
     - file: lint-http-core/src/http_date.rs
-      line: 935
+      line: 936
     - file: lint-http-core/src/http_date.rs
-      line: 1013
+      line: 1014
     - file: lint-http-rules/src/violations/http_date.rs
       line: 252
   - label: lint-http-core/src/http_date.rs (2)
@@ -5275,7 +5275,7 @@ sources:
     snippet: the numeric day-of-month MUST be between 1 and the number of days allowed for the specified month (in the specified year), the time-of-day MUST be in the range 00:00:00 through 23:59:60
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 934
+      line: 935
     - file: lint-http-rules/src/violations/http_date.rs
       line: 251
   - label: lint-http-core/src/http_date.rs (3)
@@ -6269,13 +6269,13 @@ sources:
     snippet: If the year-value is greater than or equal to 0 and less than or equal to 69, increment the year-value by 2000.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 345
+      line: 346
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.1.1
     snippet: If the year-value is greater than or equal to 70 and less than or equal to 99, increment the year-value by 1900.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 344
+      line: 345
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -12380,7 +12380,7 @@ sources:
     snippet: OWS            = *( SP / HTAB )
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 572
+      line: 573
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1407
     - file: lint-http-rules/src/helpers/headers.rs
@@ -12454,13 +12454,13 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 30
     - file: lint-http-core/src/http_date.rs
-      line: 441
+      line: 442
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.6.7
     snippet: A sender MUST NOT generate additional whitespace in an HTTP-date beyond that specifically included as SP in the grammar
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 487
+      line: 488
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 870
     - file: lint-http-rules/src/violations/http_date.rs
@@ -12482,17 +12482,17 @@ sources:
     snippet: IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 241
+      line: 242
     - file: lint-http-core/src/http_date.rs
-      line: 486
+      line: 487
     - file: lint-http-core/src/http_date.rs
-      line: 772
+      line: 773
   - label: lint-http-core/src/http_date.rs (6)
     section: § 5.6.7
     snippet: Recipients of a timestamp value in rfc850-date format, which uses a two-digit year, MUST interpret a timestamp that appears to be more than 50 years in the future as representing the most recent year in the past that had the same last two digits.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 278
+      line: 279
   - label: lint-http-core/src/http_date.rs (7)
     section: § 5.6.7
     snippet: The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3).
@@ -12500,9 +12500,9 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 208
     - file: lint-http-core/src/http_date.rs
-      line: 662
+      line: 663
     - file: lint-http-core/src/http_date.rs
-      line: 736
+      line: 737
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 888
     - file: lint-http-rules/src/violations/http_date.rs
@@ -12514,7 +12514,7 @@ sources:
     snippet: When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 723
+      line: 724
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 208
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
@@ -12538,7 +12538,7 @@ sources:
     snippet: obs-date = rfc850-date / asctime-date
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 724
+      line: 725
   - label: lint-http-core/src/http_transaction.rs
     section: § 15
     snippet: 'A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges.'

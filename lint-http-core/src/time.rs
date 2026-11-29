@@ -26,10 +26,24 @@ pub fn utc(at: Timestamp) -> DateTime {
     at.to_zoned(TimeZone::UTC).datetime()
 }
 
-/// The instant `date_time` names in UTC, or `None` outside the range a
-/// timestamp holds.
-pub fn from_utc(date_time: DateTime) -> Option<Timestamp> {
-    TimeZone::UTC.to_timestamp(date_time).ok()
+/// The instant `date_time` names in UTC, or the last (first) instant a
+/// timestamp holds for a date time past (before) them.
+///
+/// **A timestamp ends before the calendar does.** jiff holds instants up to
+/// 9999-12-30T22:00:00Z, so that each can be written at any offset, and the
+/// civil calendar runs a day further. `Fri, 31 Dec 9999 23:59:59 GMT` is an
+/// HTTP-date the grammar admits and a common way to write "never", and read
+/// as no instant it drew `http_date_malformed`. Saturated, the last hours of
+/// the calendar are one instant, which orders after every other, and the
+/// date keeps its weekday, which is read off the civil date.
+pub fn from_utc(date_time: DateTime) -> Timestamp {
+    TimeZone::UTC
+        .to_timestamp(date_time)
+        .unwrap_or(if date_time > utc(Timestamp::MAX) {
+            Timestamp::MAX
+        } else {
+            Timestamp::MIN
+        })
 }
 
 /// The proleptic Gregorian date `year`-`month`-`day`, or `None` where no such

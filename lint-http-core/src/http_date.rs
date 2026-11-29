@@ -228,10 +228,11 @@ fn instant(calendar: Calendar, parts: Parts) -> Option<(jiff::Timestamp, Weekday
         false => Weekday::Conflicts,
     };
     let at = if (hour, minute, second) == (23, 59, 60) {
-        let last = crate::time::from_utc(civil_date_time(date, (23, 59, 59))?)?;
-        last.checked_add(jiff::SignedDuration::from_secs(1)).ok()?
+        let last = crate::time::from_utc(civil_date_time(date, (23, 59, 59))?);
+        last.checked_add(jiff::SignedDuration::from_secs(1))
+            .unwrap_or(jiff::Timestamp::MAX)
     } else {
-        crate::time::from_utc(civil_date_time(date, (hour, minute, second))?)?
+        crate::time::from_utc(civil_date_time(date, (hour, minute, second))?)
     };
     Some((at, weekday))
 }
@@ -1182,6 +1183,19 @@ mod tests {
     fn an_imf_fixdate_departs_nowhere() {
         assert_eq!(imf_fixdate_departure("Thu, 01 Jan 1970 00:00:00 GMT"), None);
         assert_eq!(departure_note("Thu, 01 Jan 1970 00:00:00 GMT"), "");
+    }
+
+    /// The last day of the calendar is a date, though a timestamp ends a day
+    /// before it: each spelling reads as the last instant a timestamp holds,
+    /// and the weekday is still the civil date's.
+    #[rstest::rstest]
+    #[case("Fri, 31 Dec 9999 23:59:59 GMT")]
+    #[case("Fri Dec 31 23:59:59 9999")]
+    #[case("Fri, 31 Dec 9999 23:59:60 GMT")]
+    fn the_last_day_of_the_calendar_is_a_date(#[case] value: &str) {
+        let at = |v: &str| parse_http_date_to_datetime(v).ok();
+        assert_eq!(at(value), Some(jiff::Timestamp::MAX), "{value}");
+        assert!(at("Thu, 31 Dec 9999 23:59:59 GMT").is_none());
     }
 
     #[test]

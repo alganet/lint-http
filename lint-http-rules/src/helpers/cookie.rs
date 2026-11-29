@@ -1513,10 +1513,9 @@ pub fn cookie_date_instant(s: &str) -> Option<jiff::Timestamp> {
         return None;
     };
     let date = lint_http_core::time::civil_date(year, month, day)?;
-    lint_http_core::time::from_utc(lint_http_core::time::civil_date_time(
-        date,
-        (hour, minute, second),
-    )?)
+    Some(lint_http_core::time::from_utc(
+        lint_http_core::time::civil_date_time(date, (hour, minute, second))?,
+    ))
 }
 
 /// Whether § 5.1.1's algorithm reads any instant at all out of this value.

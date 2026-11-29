@@ -1061,8 +1061,7 @@ mod tests {
     ) -> anyhow::Result<()> {
         // Use a far-future Expires so comparison with jiff::Timestamp::now() is predictable. Build the
         // RFC1123 string from a civil date so weekday matches and parsing succeeds.
-        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
-            .unwrap();
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0));
         let expires = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let tx = make_test_transaction_with_response(
             200,
@@ -1091,8 +1090,7 @@ mod tests {
     #[test]
     fn parse_far_future_expires_works() -> anyhow::Result<()> {
         // Build a valid RFC1123 date far in the future so parsing is predictable
-        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
-            .unwrap();
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0));
         let s = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let parsed = crate::http_date::parse_http_date_to_datetime(&s)?;
         assert_eq!(lint_http_core::time::utc(parsed).year(), 2125);
@@ -1168,8 +1166,7 @@ mod tests {
     #[test]
     fn no_store_and_future_expires_reports_violation() -> anyhow::Result<()> {
         // Use far future to avoid flakiness
-        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
-            .unwrap();
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0));
         let expires = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let tx = make_test_transaction_with_response(
             200,
@@ -1198,8 +1195,7 @@ mod tests {
         // two cache-control header fields appended: one is no-cache which should trigger violation
         hm.append("cache-control", HeaderValue::from_static("public"));
         hm.append("cache-control", HeaderValue::from_static("no-cache"));
-        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
-            .unwrap();
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0));
         let expires_s = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         hm.insert("expires", HeaderValue::from_str(&expires_s).unwrap());
         tx.response.as_mut().unwrap().headers = hm;
