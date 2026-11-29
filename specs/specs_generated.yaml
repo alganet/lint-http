@@ -13652,7 +13652,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1314
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 501
+      line: 502
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 66
   - label: lint-http-rules/src/helpers/field_placement.rs
@@ -14674,7 +14674,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 80
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 604
+      line: 605
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 269
   - label: lint-http-rules/src/helpers/stored_response.rs (2)
@@ -17619,25 +17619,25 @@ sources:
     snippet: A "non-error response" is one with a 2xx (Successful) or 3xx (Redirection) status code.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 500
+      line: 501
   - label: lint-http-rules/src/helpers/stored_response.rs (19)
     section: § 4.4
     snippet: A cache MAY invalidate other URIs when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown). In particular, the URI(s) in the Location and Content-Location response header fields (if present)
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 534
+      line: 535
   - label: lint-http-rules/src/helpers/stored_response.rs (20)
     section: § 4.4
     snippet: A cache MUST invalidate the target URI (Section 7.1 of [HTTP]) when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 499
+      line: 500
   - label: lint-http-rules/src/helpers/stored_response.rs (21)
     section: § 4.4
     snippet: However, a cache MUST NOT trigger an invalidation under these conditions if the origin (Section 4.3.1 of [HTTP]) of the URI to be invalidated differs from that of the target URI (Section 7.1 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 535
+      line: 536
   - label: lint-http-rules/src/helpers/stored_response.rs (22)
     section: § 4.4
     snippet: in need of a mandatory validation before they can be sent in response to a subsequent request
