@@ -209,7 +209,7 @@ impl Rule for NelPolicyValid {
         // cite(RFC 9110 § 5.3): "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).  For consistency, use comma SP."
         let mut lines: Vec<String> = Vec::new();
         for hv in resp.headers.get_all("nel").iter() {
-            lines.push(crate::helpers::headers::field_line_as_written(hv).to_string());
+            lines.push(crate::helpers::headers::field_line_as_written(hv));
         }
         if lines.is_empty() {
             return Vec::new();
