@@ -4584,7 +4584,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 181
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 319
+      line: 318
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 246
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
@@ -4926,7 +4926,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 331
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 320
+      line: 319
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 871
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -13818,7 +13818,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 224
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 332
+      line: 331
     - file: lint-http-rules/src/rules/host_header.rs
       line: 232
     - file: lint-http-rules/src/rules/range_header_syntax.rs
@@ -14060,7 +14060,7 @@ sources:
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 291
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 360
+      line: 359
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 364
     - file: lint-http-rules/src/rules/max_forwards_numeric.rs
@@ -14504,7 +14504,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 581
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 318
+      line: 317
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 408
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
@@ -18042,7 +18042,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 264
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 428
+      line: 425
     - file: lint-http-rules/src/rules/host_header.rs
       line: 277
     - file: lint-http-rules/src/violations/host.rs
@@ -18789,7 +18789,7 @@ sources:
     snippet: A request in asterisk form (for OPTIONS) includes the value '*' for the ":path" pseudo-header field.
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 317
+      line: 316
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 471
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -18801,13 +18801,13 @@ sources:
     snippet: A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field.
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 455
+      line: 452
   - label: host_and_authority_consistent (3)
     section: § 8.3.1
     snippet: An origin server can apply any normalization method, whereas other servers MUST perform scheme-based normalization (see Section 6.2.3 of [RFC3986]) of the two fields.
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 423
+      line: 420
   - label: host_and_authority_consistent (4)
     section: § 8.3.1
     snippet: Clients MUST NOT generate a request with a Host header field that differs from the ":authority" pseudo-header field.
@@ -18815,7 +18815,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 161
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 454
+      line: 451
   - label: host_and_authority_consistent (5)
     section: § 8.3.1
     snippet: The ":authority" pseudo-header field conveys the authority portion (Section 3.2 of [RFC3986]) of the target URI (Section 7.1 of [HTTP]).
@@ -18829,7 +18829,7 @@ sources:
     snippet: The values of fields need to be normalized to compare them (see Section 6.2 of [RFC3986]).
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 422
+      line: 419
   - label: host_header
     section: § 8.5
     snippet: The ":authority" pseudo-header field contains the host and port to connect to (equivalent to the authority-form of the request-target of CONNECT requests; see Section 3.2.3 of [HTTP/1.1]).
@@ -19144,9 +19144,9 @@ sources:
     snippet: If both fields are present, they MUST contain the same value.
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 424
+      line: 421
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 456
+      line: 453
     - file: lint-http-rules/src/violations/authority.rs
       line: 498
   - label: host_and_authority_consistent (2)
@@ -19154,9 +19154,9 @@ sources:
     snippet: If the :scheme pseudo-header field identifies a scheme that has a mandatory authority component (including "http" and "https"), the request MUST contain either an :authority pseudo-header field or a Host header field.
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 331
+      line: 330
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 388
+      line: 385
     - file: lint-http-rules/src/rules/host_header.rs
       line: 91
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
@@ -19168,7 +19168,7 @@ sources:
     snippet: If these fields are present, they MUST NOT be empty.
     cited_by:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
-      line: 389
+      line: 386
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 505
     - file: lint-http-rules/src/violations/authority.rs
