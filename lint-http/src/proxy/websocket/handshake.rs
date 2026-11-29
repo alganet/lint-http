@@ -560,10 +560,8 @@ mod tests {
         let port = listener.local_addr()?.port();
 
         let server_task = tokio::spawn(async move {
-            if let Ok((socket, _)) = listener.accept().await {
-                let mut buf = [0u8; 4096];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+            if let Ok((mut socket, _)) = listener.accept().await {
+                crate::proxy::test_support::read_request_head(&mut socket).await;
                 let resp = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 11\r\n\r\nBad Request";
                 let _ = socket.try_write(resp);
             }
@@ -720,10 +718,8 @@ mod tests {
         let port = listener.local_addr()?.port();
 
         let server_task = tokio::spawn(async move {
-            if let Ok((socket, _)) = listener.accept().await {
-                let mut buf = [0u8; 4096];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+            if let Ok((mut socket, _)) = listener.accept().await {
+                crate::proxy::test_support::read_request_head(&mut socket).await;
                 let resp = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 11\r\n\r\nBad Request";
                 let _ = socket.try_write(resp);
             }
@@ -783,10 +779,8 @@ mod tests {
         let port = listener.local_addr()?.port();
 
         let server_task = tokio::spawn(async move {
-            if let Ok((socket, _)) = listener.accept().await {
-                let mut buf = [0u8; 4096];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+            if let Ok((mut socket, _)) = listener.accept().await {
+                crate::proxy::test_support::read_request_head(&mut socket).await;
                 let resp = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
                 let _ = socket.try_write(resp);
             }
@@ -932,10 +926,8 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let port = listener.local_addr()?.port();
         let server_task = tokio::spawn(async move {
-            if let Ok((socket, _)) = listener.accept().await {
-                let mut buf = [0u8; 4096];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+            if let Ok((mut socket, _)) = listener.accept().await {
+                crate::proxy::test_support::read_request_head(&mut socket).await;
                 let resp = b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
                 let _ = socket.try_write(resp);
                 // Hold the socket open long enough for the upgrade attempt.

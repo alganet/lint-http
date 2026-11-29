@@ -60,6 +60,28 @@ pub(super) async fn make_shared_with_cfg(
     Ok((shared, p, cw))
 }
 
+/// Read a fake origin's request up to the end of its header section, or
+/// until the client closes, before the fake answers.
+///
+/// **An answer sent before the request is not an answer to it.** A fake that
+/// waited only for the socket to report readable and read once could write
+/// its response before the proxy's request had arrived, and hyper's client
+/// refuses octets that come before it has sent anything ("received
+/// unexpected message from connection"), which the proxy turns into a 502.
+/// tokio 1.54 reports a fresh connection readable early enough to lose that
+/// race; a real origin reads the request first.
+pub(super) async fn read_request_head(socket: &mut tokio::net::TcpStream) {
+    use tokio::io::AsyncReadExt;
+    let mut head = Vec::new();
+    let mut chunk = [0u8; 4096];
+    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+        match socket.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => head.extend_from_slice(&chunk[..n]),
+        }
+    }
+}
+
 pub(super) fn boxed_empty(
 ) -> http_body_util::combinators::BoxBody<bytes::Bytes, std::convert::Infallible> {
     Full::new(Bytes::new()).boxed()

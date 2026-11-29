@@ -2248,11 +2248,8 @@ mod tests {
         let addr = listener.local_addr()?;
 
         let server_task = tokio::spawn(async move {
-            if let Ok((socket, _)) = listener.accept().await {
-                // Read the request (drain input)
-                let mut buf = [0u8; 1024];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+            if let Ok((mut socket, _)) = listener.accept().await {
+                crate::proxy::test_support::read_request_head(&mut socket).await;
 
                 // Write headers with Content-Length 10 but only send 3 bytes, then close
                 let resp = b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc";
@@ -2316,10 +2313,8 @@ mod tests {
         let addr = listener.local_addr()?;
 
         let server_task = tokio::spawn(async move {
-            if let Ok((socket, _)) = listener.accept().await {
-                let mut buf = [0u8; 1024];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+            if let Ok((mut socket, _)) = listener.accept().await {
+                crate::proxy::test_support::read_request_head(&mut socket).await;
 
                 // RFC 8297 § 2's own worked exchange, on the wire: the interim
                 // response, then the final one.
@@ -2462,9 +2457,7 @@ mod tests {
 
         let server_task = tokio::spawn(async move {
             if let Ok((mut socket, _)) = listener.accept().await {
-                let mut buf = [0u8; 4096];
-                let _ = socket.readable().await;
-                let _ = socket.try_read(&mut buf);
+                crate::proxy::test_support::read_request_head(&mut socket).await;
                 let resp = b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n";
                 let _ = socket.write_all(resp).await;
                 // Keep connection open briefly for hyper to process the 101
