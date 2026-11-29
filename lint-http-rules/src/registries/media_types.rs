@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "Media Types" registry, as last updated on 2026-11-10.
+//! The IANA "Media Types" registry, as last updated on 2026-11-18.
 //!
 //! Every `type/subtype` its top-level tables list, folded to lowercase and sorted.
 //!
@@ -419,6 +419,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/prs.implied-object+json-seq",
     "application/prs.implied-object+yaml",
     "application/prs.implied-structure",
+    "application/prs.ktb+zip",
     "application/prs.mayfile",
     "application/prs.nprend",
     "application/prs.plucker",
@@ -426,6 +427,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/prs.sclt",
     "application/prs.vcfbzip2",
     "application/prs.xsf+xml",
+    "application/prs.zbook",
     "application/pskc+xml",
     "application/pvd+json",
     "application/qsig",
@@ -802,7 +804,10 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.cncf.helm.chart.content.v1.tar+gzip",
     "application/vnd.cncf.helm.chart.provenance.v1.prov",
     "application/vnd.cncf.helm.config.v1+json",
+    "application/vnd.codynamicslab.latch",
+    "application/vnd.codynamicslab.latchdoc",
     "application/vnd.coffeescript",
+    "application/vnd.colabox.fppd+json",
     "application/vnd.collabio.xodocuments.document",
     "application/vnd.collabio.xodocuments.document-template",
     "application/vnd.collabio.xodocuments.presentation",
@@ -919,6 +924,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.eln+zip",
     "application/vnd.emclient.accessrequest+xml",
     "application/vnd.emilia.authorization-evidence-challenge+json",
+    "application/vnd.emirian.blueprint",
     "application/vnd.enliven",
     "application/vnd.enphase.envoy",
     "application/vnd.eprints.data+xml",
@@ -1170,6 +1176,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.klypix+zip",
     "application/vnd.koan",
     "application/vnd.kodak-descriptor",
+    "application/vnd.krypteon.krpt",
     "application/vnd.las",
     "application/vnd.las.las+json",
     "application/vnd.las.las+xml",
@@ -2169,6 +2176,7 @@ pub(super) const NAMES: &[&str] = &[
     "model/vnd.parasolid.transmit.binary",
     "model/vnd.parasolid.transmit.text",
     "model/vnd.pygrassreal.py3s",
+    "model/vnd.pygrassreal.py4s",
     "model/vnd.pytha.pyox",
     "model/vnd.rosette.annotated-data-model",
     "model/vnd.sap.vds",
