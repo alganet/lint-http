@@ -515,6 +515,76 @@ pub fn responses_since_invalidation(
     })
 }
 
+/// `request`'s target's own exchanges in a history of its origin, newest
+/// first, and every non-error response to an unsafe method elsewhere whose
+/// `Location` or `Content-Location` names that target.
+///
+/// **The other URIs § 4.4 lets a cache invalidate.** A write's 2xx or 3xx
+/// makes a cache invalidate its target, a MUST, and lets it invalidate the
+/// URIs its `Location` and `Content-Location` name, a MAY a cache may take
+/// only within the write's origin. A cache that took it holds no fresh entry,
+/// so a revalidation after `POST /items` answered `201` with `Location:
+/// /items/7` may be one the client owed, and a finding that it was early is
+/// one nobody can be sure of. Read over this history,
+/// [`responses_since_invalidation`] stops at such a write as it stops at one
+/// to the target: what a caller loses is a finding, never a false one.
+///
+/// A history of one URI's exchanges loses nothing here; the history must be
+/// the origin's for the writes elsewhere to be in it.
+// cite(RFC 9111 § 4.4): "A cache MAY invalidate other URIs when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown). In particular, the URI(s) in the Location and Content-Location response header fields (if present)"
+// cite(RFC 9111 § 4.4): "However, a cache MUST NOT trigger an invalidation under these conditions if the origin (Section 4.3.1 of [HTTP]) of the URI to be invalidated differs from that of the target URI (Section 7.1 of [HTTP])."
+pub fn target_and_writes_naming_it(
+    history: &crate::transaction_history::TransactionHistory,
+    request: &crate::http_transaction::HttpTransaction,
+) -> crate::transaction_history::TransactionHistory {
+    let path_of = |tx: &crate::http_transaction::HttpTransaction| {
+        super::request_target::extract_path_and_query_from_request_target(&tx.request.uri)
+            .map(|p| super::reference::normalize_path_and_query(&p))
+    };
+    let Some(target) = path_of(request) else {
+        return history.clone();
+    };
+    let origin =
+        super::request_target::TargetOrigin::of(&request.request.uri, &request.request.headers);
+    let names_target = |past: &crate::http_transaction::HttpTransaction,
+                        resp: &crate::http_transaction::ResponseInfo| {
+        let Some(base) = path_of(past) else {
+            return false;
+        };
+        ["location", "content-location"].into_iter().any(|name| {
+            super::headers::field_lines_as_written(&resp.headers, name)
+                .into_iter()
+                .next()
+                .is_some_and(|reference| {
+                    let same_path =
+                        super::reference::resolve_reference_path_and_query(&base, &reference)
+                            .is_some_and(|resolved| resolved == target);
+                    // A relative reference takes the write's own authority,
+                    // which is the request's in a history of its origin; an
+                    // absolute one must name that origin, § 4.4's MUST NOT.
+                    let same_origin = super::reference::reference_authority(&reference).is_none()
+                        || super::request_target::TargetOrigin::of(
+                            &reference,
+                            &hyper::HeaderMap::new(),
+                        )
+                        .zip(origin.as_ref())
+                        .is_some_and(|(there, here)| there.same_as(here));
+                    same_path && same_origin
+                })
+        })
+    };
+    history.filtered(|past| {
+        path_of(past).as_ref() == Some(&target)
+            || past.response.as_ref().is_some_and(|resp| {
+                !matches!(
+                    past.request.method.as_str(),
+                    "GET" | "HEAD" | "OPTIONS" | "TRACE"
+                ) && (200..400).contains(&resp.status)
+                    && names_target(past, resp)
+            })
+    })
+}
+
 /// The earlier responses one client was given that still describe the current
 /// representation, newest first: [`responses_since_invalidation`] over a
 /// history that holds **every** client's exchanges with the target, keeping
@@ -546,6 +616,59 @@ pub fn own_responses_since_replacement<'h>(
 
 #[cfg(test)]
 mod tests {
+
+    /// A write elsewhere is kept where its non-error answer names the target
+    /// in `Location` or `Content-Location`, relative or absolute on the
+    /// target's origin, and dropped where it names a third URI, the target's
+    /// path on another origin, or answers with an error. The target's own
+    /// exchanges are kept; another URI's reads are dropped.
+    #[rstest::rstest]
+    #[case("POST", 201, "location", "/items/7", true)]
+    #[case("POST", 201, "location", "7", true)]
+    #[case("POST", 303, "location", "http://EXAMPLE.com:80/items/7", true)]
+    #[case("PUT", 200, "content-location", "/items/7", true)]
+    #[case("POST", 201, "location", "/items/8", false)]
+    #[case("POST", 201, "location", "http://other.example/items/7", false)]
+    #[case("POST", 403, "location", "/items/7", false)]
+    #[case("GET", 200, "content-location", "/items/7", false)]
+    fn a_write_elsewhere_is_kept_where_it_names_the_target(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] kept: bool,
+    ) {
+        let at = |uri: &str, method: &str, status: u16, headers: &[(&str, &str)]| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(status, headers);
+            tx.request.uri = uri.to_string();
+            tx.request.method = method.to_string();
+            tx
+        };
+        let own = at("http://example.com/items/7", "GET", 200, &[]);
+        let write = at(
+            "http://example.com/items/",
+            method,
+            status,
+            &[(field, value)],
+        );
+        let neighbour = at("http://example.com/items/9", "GET", 200, &[]);
+        let request = at("http://example.com/items/7", "GET", 304, &[]);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            neighbour,
+            write.clone(),
+            own.clone(),
+        ]);
+        let ids: Vec<_> = super::target_and_writes_naming_it(&history, &request)
+            .iter()
+            .map(|tx| tx.id)
+            .collect();
+        let expected = if kept {
+            vec![write.id, own.id]
+        } else {
+            vec![own.id]
+        };
+        assert_eq!(ids, expected);
+    }
 
     /// The request's own refusal, each directive alone and the two it must not
     /// be read from.

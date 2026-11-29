@@ -1449,20 +1449,23 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &status_304_representation_metadata::Status304RepresentationMetadata,
         QueryType::ByResource,
     ),
+    // These three read their target's exchanges out of the origin's
+    // (`target_and_writes_naming_it`): a write elsewhere naming the target in
+    // `Location` or `Content-Location` may have invalidated its entry.
     (
         &immutable_cache_never_stale::ImmutableCacheNeverStale,
-        QueryType::ByResource,
+        QueryType::ByOrigin,
     ),
     (
         &max_age_directive_valid::MaxAgeDirectiveValid,
-        QueryType::ByResource,
+        QueryType::ByOrigin,
     ),
     (&no_store_enforced::NoStoreEnforced, QueryType::ByResource),
     (
         &range_request_and_caching::RangeRequestAndCaching,
         QueryType::ByResource,
     ),
-    (&s_max_age_enforced::SMaxAgeEnforced, QueryType::ByResource),
+    (&s_max_age_enforced::SMaxAgeEnforced, QueryType::ByOrigin),
 ];
 
 /// Lookup map from rule id to its required `QueryType`, built once from
