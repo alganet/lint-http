@@ -523,7 +523,7 @@ defects! {
     /// does with a *field* rather than to the status code — so the ending
     /// argued above was reached by leaving out § 15.2, which prohibits the
     /// response itself for every member of the `1xx` class.
-    /// [`STATUS_1XX_FORBIDDEN`](STATUS_1XX_FORBIDDEN) is that MUST NOT, and it
+    /// [`STATUS_1XX_FORBIDDEN`] is that MUST NOT, and it
     /// reports the `101` now; `status_101_switching_protocols` declines an
     /// HTTP/1.0 request rather than drawing a second, weaker finding on one
     /// message with one repair. What is left here is the two arms the reasoning
@@ -1529,7 +1529,7 @@ defects! {
     ///
     /// **The `101` is in it, and the entry beside it is why that had to be
     /// decided rather than assumed.**
-    /// [`STATUS_101_UNSOLICITED`](STATUS_101_UNSOLICITED) covered that member on
+    /// [`STATUS_101_UNSOLICITED`] covered that member on
     /// § 7.8, which binds what a server does with an `Upgrade` *field* rather
     /// than the status code — the reason that entry is `_unsolicited` and
     /// claims no keyword. Two sentences, one sender, one repair: the response
