@@ -70,8 +70,9 @@ impl RuleMeta for StrictTransportSecurityRedirectPresent {
 ///
 /// The first line only: a user agent processes no other. § 6.1 takes
 /// `quoted-string` from RFC 2616, where a backslash may be `qdtext` as well as
-/// an escape, and the two readings can end a directive in different places; a
-/// line whose readings disagree about `max-age` is not taken as a policy.
+/// an escape, and the readings, every backslash one way or some each way, can
+/// end a directive in different places; a line whose readings disagree about
+/// `max-age` is not taken as a policy.
 // cite(RFC 6797 § 8.1): "If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field."
 fn stated_max_age(resp: &crate::http_transaction::ResponseInfo) -> Option<u64> {
     let line =
@@ -79,10 +80,10 @@ fn stated_max_age(resp: &crate::http_transaction::ResponseInfo) -> Option<u64> {
             .into_iter()
             .next()?;
     let stated = max_age_in(&line);
-    match crate::helpers::quoted_string::backslashes_as_qdtext(&line) {
-        Some(other) if max_age_in(&other) != stated => None,
-        _ => stated,
-    }
+    let agreed = crate::helpers::quoted_string::other_backslash_readings(&line)
+        .iter()
+        .all(|other| max_age_in(other) == stated);
+    stated.filter(|_| agreed)
 }
 
 /// The `max-age` one reading of a policy line states.

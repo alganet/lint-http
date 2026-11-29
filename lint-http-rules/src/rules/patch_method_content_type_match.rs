@@ -84,11 +84,12 @@ fn normalized_media_type(val: &str) -> Option<String> {
 /// The split respects quoting because a parameter value may be a `quoted-string`
 /// and a `quoted-string` may contain the comma the list is delimited with.
 ///
-/// **The quoted-string is RFC 2616's, and it ends in two places.** Its `qdtext`
-/// admits the backslash, so `text/x; a="b\", text/y` is two members, where RFC
-/// 9110's escape keeps the first open across the comma and hands back one. A
-/// format either derivation lists is advertised, so the members of both are
-/// read.
+/// **The quoted-string is RFC 2616's, and it ends in more than one place.**
+/// Its `qdtext` admits the backslash, so `text/x; a="b\", text/y` is two
+/// members, where RFC 9110's escape keeps the first open across the comma and
+/// hands back one; a value whose backslashes are partly escapes reads a third
+/// way. A format any derivation lists is advertised, so the members of every
+/// one are read.
 ///
 /// The `[RFC2616]` in the sentence that hands the members off is the RFC's own
 /// wording and stays byte-exact; §3.7 of that document is RFC 9110 §8.3.1 today,
@@ -101,10 +102,10 @@ fn normalized_media_type(val: &str) -> Option<String> {
 /// cite(RFC 9110 § 5.6.6, label: parameter-value grammar): "parameter-value = ( token / quoted-string )"
 fn advertised_formats(headers: &hyper::HeaderMap) -> Option<Vec<String>> {
     let joined = crate::helpers::headers::combined_field_value_as_written(headers, "accept-patch")?;
-    let other = crate::helpers::quoted_string::backslashes_as_qdtext(&joined);
+    let others = crate::helpers::quoted_string::other_backslash_readings(&joined);
     Some(
         std::iter::once(joined.as_str())
-            .chain(other.as_deref())
+            .chain(others.iter().map(String::as_str))
             .flat_map(crate::helpers::list::split_commas_respecting_quotes)
             .filter_map(normalized_media_type)
             .collect(),
@@ -466,6 +467,9 @@ mod tests {
     // closes at the quote after it and the second is advertised too.
     #[case("PATCH", &[b"text/y" as &[u8]], &[br#"text/x; a="b\", text/y"# as &[u8]], false)]
     #[case("PATCH", &[b"text/y" as &[u8]], &[br#"text/x; a="b\", text/z"# as &[u8]], true)]
+    // A quote escaped, then a backslash before the close: only the mixed
+    // reading closes the first member there, and it advertises the second.
+    #[case("PATCH", &[b"text/y" as &[u8]], &[br#"text/x; a="b\"c\", text/y"# as &[u8]], false)]
     // A trailing comma is an empty list element, not an advertisement.
     #[case("PATCH", &[b"application/json" as &[u8]], &[b"application/json," as &[u8]], false)]
     fn check_cases(

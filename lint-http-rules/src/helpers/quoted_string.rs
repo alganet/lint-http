@@ -499,25 +499,110 @@ pub fn backslashes_as_qdtext(value: &str) -> Option<String> {
     doubled.then_some(out)
 }
 
-/// What `judge` finds in a value written in RFC 2616's or RFC 2068's
-/// notation: its findings under RFC 9110's escape, or none where the
-/// derivation [`backslashes_as_qdtext`] spells draws none.
+/// The most mixed spellings [`mixed_backslash_spellings`] writes. A value
+/// with more backslashes before a DQUOTE or a backslash than this admits is
+/// read by the first spellings only, which loses a withdrawal and never makes
+/// a finding.
+const MIXED_SPELLINGS: usize = 64;
+
+/// `value` spelled in RFC 9110's escape for each way RFC 2616 derives it with
+/// some of its backslashes inside a quoted-string as `qdtext` and the rest as
+/// a `quoted-pair`, up to [`MIXED_SPELLINGS`].
 ///
-/// **Either derivation is the value deriving**, so a clean second reading
+/// **Only a backslash before a DQUOTE or another backslash has two readings
+/// that differ.** Before any other octet the backslash and its octet are the
+/// same two characters either way, and the string ends where it ended; before
+/// a DQUOTE one reading escapes the quote and the other closes the string on
+/// it, and before a backslash one reading pairs the two and the other leaves
+/// the second to pair with what follows. So the spellings branch there alone:
+/// a backslash read as `qdtext` is doubled, one read as an escape is kept with
+/// its octet.
+fn mixed_backslash_spellings(value: &str) -> Vec<String> {
+    fn walk(rest: &[char], in_quote: bool, out: &mut String, found: &mut Vec<String>) {
+        if found.len() >= MIXED_SPELLINGS {
+            return;
+        }
+        let Some((&c, tail)) = rest.split_first() else {
+            found.push(out.clone());
+            return;
+        };
+        let len = out.len();
+        match (c, tail.first()) {
+            ('\\', Some(&next)) if in_quote && (next == '"' || next == '\\') => {
+                out.push('\\');
+                out.push(next);
+                walk(&tail[1..], in_quote, out, found);
+                out.truncate(len);
+                out.push_str("\\\\");
+                walk(tail, in_quote, out, found);
+            }
+            ('\\', Some(&next)) if in_quote => {
+                out.push('\\');
+                out.push(next);
+                walk(&tail[1..], in_quote, out, found);
+            }
+            ('"', _) => {
+                out.push('"');
+                walk(tail, !in_quote, out, found);
+            }
+            _ => {
+                out.push(c);
+                walk(tail, in_quote, out, found);
+            }
+        }
+        out.truncate(len);
+    }
+    let chars: Vec<char> = value.chars().collect();
+    let mut found = Vec::new();
+    walk(
+        &chars,
+        false,
+        &mut String::with_capacity(value.len() + 8),
+        &mut found,
+    );
+    found
+}
+
+/// Every reading of `value` RFC 2616 admits besides RFC 9110's, spelled in
+/// RFC 9110's escape: [`backslashes_as_qdtext`]'s, and the mixed ones, without
+/// repeats. Empty where no backslash inside a quoted-string has two readings.
+pub fn other_backslash_readings(value: &str) -> Vec<String> {
+    let mut readings: Vec<String> = Vec::new();
+    for other in backslashes_as_qdtext(value)
+        .into_iter()
+        .chain(mixed_backslash_spellings(value))
+    {
+        if other != value && !readings.contains(&other) {
+            readings.push(other);
+        }
+    }
+    readings
+}
+
+/// What `judge` finds in a value written in RFC 2616's or RFC 2068's
+/// notation: its findings under RFC 9110's escape, or none where any
+/// derivation RFC 2616 admits draws none.
+///
+/// **Any derivation is the value deriving**, so a clean other reading
 /// withdraws every finding of the first: they were about a production the
-/// field is not written in. A value defective under both keeps the first
+/// field is not written in. A value defective under all keeps the first
 /// reading's findings, because § 5.6.4's escape is the one a recipient applies
-/// today and the second reading's findings would quote a value the sender did
-/// not write. A value whose backslashes are partly escapes and partly `qdtext`
-/// derives under RFC 2616 too, and is read by neither spelling.
+/// today and another reading's findings would quote a value the sender did
+/// not write. The readings are [`backslashes_as_qdtext`]'s, every backslash as
+/// `qdtext`, and the mixed ones: `filename="a\"b\"` escapes its first quote
+/// and closes on its second, a derivation neither single spelling reads.
 pub fn judged_with_backslash_as_qdtext<T>(value: &str, judge: impl Fn(&str) -> Vec<T>) -> Vec<T> {
     let found = judge(value);
     if found.is_empty() {
         return found;
     }
-    match backslashes_as_qdtext(value) {
-        Some(other) if judge(&other).is_empty() => Vec::new(),
-        _ => found,
+    let derives = other_backslash_readings(value)
+        .iter()
+        .any(|other| judge(other).is_empty());
+    if derives {
+        Vec::new()
+    } else {
+        found
     }
 }
 
@@ -539,6 +624,45 @@ mod tests {
         #[case] expected: Option<&str>,
     ) {
         assert_eq!(as_quoted_string(value).as_deref(), expected, "{value:?}");
+    }
+
+    /// A value is judged clean where any derivation RFC 2616 admits reads it:
+    /// every backslash escaping, every one `qdtext`, or a mix, which
+    /// `"a\"b\"` alone needs. A string no reading closes keeps its finding.
+    #[rstest::rstest]
+    #[case::escapes_alone(r#""a\"b""#, true)]
+    #[case::qdtext_alone(r#""C:\tmp\""#, true)]
+    #[case::an_escape_then_a_backslash_before_the_close(r#""a\"b\""#, true)]
+    #[case::a_pair_then_a_backslash_before_the_close(r#""a\\b\""#, true)]
+    #[case::no_reading_closes_it(r#""a\"b"#, false)]
+    fn a_value_derives_where_any_reading_of_its_backslashes_does(
+        #[case] value: &str,
+        #[case] derives: bool,
+    ) {
+        let judged = judged_with_backslash_as_qdtext(value, |v| {
+            check_quoted_string(v).err().into_iter().collect::<Vec<_>>()
+        });
+        assert_eq!(judged.is_empty(), derives, "{value:?}: {judged:?}");
+    }
+
+    /// The mixed spellings branch at a backslash before a DQUOTE or a
+    /// backslash inside a quoted-string, and nowhere else: once the first is
+    /// read as `qdtext` its quote closes the string, and the second backslash
+    /// is outside one.
+    #[test]
+    fn the_mixed_spellings_branch_where_the_readings_differ() {
+        assert_eq!(
+            mixed_backslash_spellings(r#"x="a\"b\""#),
+            vec![
+                r#"x="a\"b\""#.to_string(),
+                r#"x="a\"b\\""#.to_string(),
+                r#"x="a\\"b\""#.to_string(),
+            ]
+        );
+        assert_eq!(
+            mixed_backslash_spellings(r#"x="a\b""#),
+            vec![r#"x="a\b""#.to_string()]
+        );
     }
 
     /// The backslash before a closing DQUOTE closes the string in the second
