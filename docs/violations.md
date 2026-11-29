@@ -358,7 +358,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [if_range_empty](violations/if_range_empty.md) — If-Range is written with no validator in it
 - [if_range_forbidden](violations/if_range_forbidden.md) — If-Range is sent in a request with no Range
 - [if_range_ignored](violations/if_range_ignored.md) — A range is sent though the If-Range condition was false
-- [if_range_validator_date_forbidden](violations/if_range_validator_date_forbidden.md) — If-Range carries a date for a representation with an entity tag
+- [if_range_validator_date_forbidden](violations/if_range_validator_date_forbidden.md) — If-Range carries a date the client may not send: it holds an entity tag, or the date is not a strong validator
 - [if_range_validator_weak_forbidden](violations/if_range_validator_weak_forbidden.md) — If-Range carries a weak entity-tag
 - [javascript_charset_forbidden](violations/javascript_charset_forbidden.md) — A JavaScript type is labelled with an encoding other than UTF-8
 - [javascript_charset_unregistered](violations/javascript_charset_unregistered.md) — A JavaScript type's charset is not a registered charset
