@@ -184,10 +184,11 @@ impl Rule for DigestAuthNonceHandling {
         // still streaming its body when the request left included; a
         // credential compared with *the* challenge it answers is compared
         // with one the client had certainly read. The counts it sent before
-        // are the requests it had made.
+        // are the requests it had made, those still awaiting an answer
+        // included.
         let handed = &history.handed_to(tx);
         let had = &history.complete_by(tx.departed_earliest());
-        let history = &history.departed_by(tx.departed());
+        let history = &history.sent_before(tx);
         // One finding per credential line, never one per request. Each line
         // is joined to *its own* exchange's challenge: RFC 7616 § 3.8 puts the
         // scheme in the proxy pair as well, and § 11 makes the two exchanges
@@ -422,6 +423,55 @@ mod tests {
     /// answering the exchange it was actually offered is conforming — a search
     /// that took either challenge would call the first correct and the second a
     /// replay.
+    #[test]
+    /// A count sent on a request still awaiting its answer was sent: the
+    /// second of two overlapping requests repeating it is a replay, though
+    /// the first is answered last and is in no recorded history yet. The
+    /// first is not judged a replay of the second, which left after it.
+    fn a_count_sent_on_a_request_still_in_flight_was_sent() {
+        use crate::transaction_history::TransactionHistory;
+        use std::sync::Arc;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "digest_auth_nonce_handling",
+        ]);
+        let nonce = random_nonce();
+        let at = chrono::Utc::now();
+        let mut challenge = crate::test_helpers::make_test_transaction_with_response(
+            401,
+            &[(
+                "www-authenticate",
+                make_challenge(&nonce, None, None).as_str(),
+            )],
+        );
+        challenge.timestamp = at - chrono::Duration::seconds(10);
+        challenge.timing.duration_ms = 0;
+        // Leaves at `at + left` and is answered at `at + answered`.
+        let credential = |left: i64, answered: i64| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
+                "authorization",
+                make_auth(&nonce, Some("00000001"), None).as_str(),
+            )]);
+            tx.timestamp = at + chrono::Duration::seconds(answered);
+            tx.timing.duration_ms = u64::try_from((answered - left) * 1000).unwrap();
+            tx
+        };
+        let (first, second) = (credential(1, 5), credential(2, 3));
+
+        let held = TransactionHistory::from_transactions(vec![challenge.clone()])
+            .with_in_flight(vec![Arc::new(first.clone())]);
+        let replay = crate::test_helpers::run_rule(&DigestAuthNonceHandling, &second, &held, &cfg)
+            .expect("a count sent on a request in flight is a count seen");
+        assert_eq!(replay.violation, "digest_credentials_nc_invalid");
+
+        let recorded = TransactionHistory::from_transactions(vec![second, challenge]);
+        assert!(
+            crate::test_helpers::run_rule(&DigestAuthNonceHandling, &first, &recorded, &cfg)
+                .is_none(),
+            "the request that left first replays nothing"
+        );
+    }
+
     #[test]
     fn each_exchange_has_its_own_challenge() {
         use crate::transaction_history::TransactionHistory;

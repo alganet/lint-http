@@ -133,8 +133,11 @@ impl Rule for Oauth2CodeFlow {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. What it reads is
+        // the requests the client had sent, an authorization request still
+        // awaiting its answer included: a callback naming its `state` names a
+        // request the client made.
+        let history = &history.sent_before(tx);
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding =
@@ -428,6 +431,45 @@ mod tests {
         )
         .unwrap();
         assert_eq!(v.violation, "oauth2_callback_state_missing");
+    }
+
+    /// An authorization request awaiting its answer was made: a callback
+    /// naming its `state` names a request the client sent, though no record
+    /// of that request is written yet.
+    #[test]
+    fn a_state_sent_on_a_request_still_in_flight_was_sent() {
+        let at = chrono::Utc::now();
+        let stamped = |uri: &str, left: i64, answered: i64| {
+            let mut tx = make_tx(uri);
+            tx.timestamp = at + chrono::Duration::seconds(answered);
+            tx.timing.duration_ms = u64::try_from((answered - left) * 1000).unwrap();
+            tx
+        };
+        let earlier = stamped(
+            "https://idp.example.com/authorize?response_type=code&state=xyz",
+            0,
+            1,
+        );
+        let pending = stamped(
+            "https://idp.example.com/authorize?response_type=code&state=fresh",
+            2,
+            9,
+        );
+        let callback = stamped(
+            "https://app.example.com/callback?code=abc&state=fresh",
+            4,
+            5,
+        );
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![earlier])
+                .with_in_flight(vec![std::sync::Arc::new(pending)]);
+        let found = crate::test_helpers::run_rule(
+            &Oauth2CodeFlow,
+            &callback,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["oauth2_code_flow"]),
+        );
+        assert!(found.is_none(), "{found:?}");
     }
 
     #[test]
