@@ -650,13 +650,32 @@ impl ConditionalRequestHandling {
             .collect();
         !lines.is_empty()
             && Self::about_the_target(history, client).any(|(_, resp)| {
-                crate::helpers::validator::extract_validators_from_response(&resp.headers)
-                    .0
-                    .is_some_and(|known| {
-                        lines
-                            .iter()
-                            .any(|line| crate::helpers::validator::inm_matches_known(line, &known))
-                    })
+                Self::handed_tag(resp).is_some_and(|known| {
+                    lines
+                        .iter()
+                        .any(|line| crate::helpers::validator::inm_matches_known(line, &known))
+                })
+            })
+    }
+
+    /// The entity tag a response handed its client: its header section's, or
+    /// else its trailer section's.
+    ///
+    /// **The client's question reads the trailer; the origin's do not.** § 8.8.3
+    /// lets a sender put `ETag` in the trailer section when the tag is generated
+    /// while the content is sent, so a client revalidating with it names a tag it
+    /// was given, and reading the header section alone told it that no response
+    /// for the resource carried one. The readings of the origin's answer stay on
+    /// the header section: a tag generated while sending did not exist when the
+    /// server evaluated the precondition that came before it.
+    // cite(RFC 9110 § 8.8.3): "A sender MAY send the ETag field in a trailer section (see Section 6.5). However, since trailers are often ignored, it is preferable to send ETag as a header field unless the entity tag is generated while sending the content."
+    fn handed_tag(resp: &crate::http_transaction::ResponseInfo) -> Option<String> {
+        crate::helpers::validator::extract_validators_from_response(&resp.headers)
+            .0
+            .or_else(|| {
+                resp.trailers.as_ref().and_then(|trailers| {
+                    crate::helpers::validator::extract_validators_from_response(trailers).0
+                })
             })
     }
 
@@ -853,12 +872,10 @@ impl ConditionalRequestHandling {
         // The newest response's `ETag` (`true`) or `Last-Modified` (`false`).
         let latest = |etag: bool| {
             Self::about_the_target(history, &tx.client).find_map(|(_, resp)| {
-                let (tag, date) =
-                    crate::helpers::validator::extract_validators_from_response(&resp.headers);
                 if etag {
-                    tag
+                    Self::handed_tag(resp)
                 } else {
-                    date
+                    crate::helpers::validator::extract_validators_from_response(&resp.headers).1
                 }
             })
         };
@@ -2070,6 +2087,81 @@ mod tests {
         let mut prev = crate::test_helpers::make_test_transaction_with_response(200, headers);
         prev.request.method = "GET".to_string();
         prev
+    }
+
+    /// A response whose tag rides its trailer section, as § 8.8.3 allows for a
+    /// tag generated while the content is sent.
+    fn with_trailer_etag(
+        mut tx: crate::http_transaction::HttpTransaction,
+        tag: &str,
+    ) -> crate::http_transaction::HttpTransaction {
+        let resp = tx.response.as_mut().expect("a response");
+        resp.trailers = Some(crate::test_helpers::make_headers_from_pairs(&[(
+            "etag", tag,
+        )]));
+        tx
+    }
+
+    /// The client was handed a trailer tag, so a revalidation naming it names a
+    /// validator it was given; a tag it was not handed is still reported, and
+    /// the finding names the trailer tag as the most recent one.
+    #[test]
+    fn a_tag_handed_in_a_trailer_is_one_the_client_was_given() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "conditional_request_handling",
+        ]);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            with_trailer_etag(make_prev_with_headers(&[("trailer", "ETag")]), "\"v1\""),
+        ]);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
+        let found =
+            crate::test_helpers::run_rule_all(&ConditionalRequestHandling, &tx, &history, &cfg);
+        assert!(
+            found
+                .iter()
+                .all(|v| v.violation != "conditional_validator_missing"),
+            "{found:?}"
+        );
+
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v2\"")]);
+        let v = crate::test_helpers::run_rule(&ConditionalRequestHandling, &tx, &history, &cfg)
+            .expect("a tag nobody was handed");
+        assert_eq!(v.violation, "conditional_validator_missing");
+        assert!(
+            v.message.contains("the most recent ETag for it was \"v1\""),
+            "{}",
+            v.message
+        );
+    }
+
+    /// The origin's answer is judged on its header section: a tag generated
+    /// while the content was sent did not exist when the precondition before it
+    /// was evaluated, so a 200 whose only tag is a matching trailer is not told
+    /// it owed a 304.
+    #[test]
+    fn a_trailer_tag_is_not_the_origins_precondition() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "conditional_request_handling",
+        ]);
+        let mut tx = with_trailer_etag(
+            crate::test_helpers::make_test_transaction_with_response(200, &[("trailer", "ETag")]),
+            "\"v1\"",
+        );
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert!(
+            found.iter().all(|v| v.violation != "status_304_missing"),
+            "{found:?}"
+        );
     }
 
     /// `TransactionHistory` is newest-first and debug-asserts it, while the
