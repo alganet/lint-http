@@ -187,6 +187,22 @@ impl TransactionHistory {
     /// lifetime it ignored -- rests on an answer that had finished, and one
     /// still streaming is no evidence for it.
     pub fn handed_to(&self, request: &HttpTransaction) -> Self {
+        self.sent_before(request)
+    }
+
+    /// Every exchange whose request may have left before `request`'s did,
+    /// recorded or still [in flight](Self::with_in_flight): the requests its
+    /// sender had made, answered or not. Newest first; `request` itself is
+    /// never among them.
+    ///
+    /// The exchanges [`Self::handed_to`] reads, asked about the other half: a
+    /// request is sent before its answer starts, and a claim about what a
+    /// client had already sent -- a count it repeats, a `state` a callback
+    /// names -- rests on the requests and not on their answers. Read off the
+    /// recorded exchanges alone, a request that left first and was answered
+    /// last was in no history when the later one was judged, and a client
+    /// sending one nonce-count twice on two overlapping requests drew nothing.
+    pub fn sent_before(&self, request: &HttpTransaction) -> Self {
         let at = request.departed();
         let mut entries: Vec<_> = self
             .entries
