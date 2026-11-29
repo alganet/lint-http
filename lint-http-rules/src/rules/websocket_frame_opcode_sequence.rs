@@ -536,7 +536,6 @@ mod tests {
     use super::*;
     use crate::protocol_event::MessageDirection;
     use crate::protocol_event::{ProtocolEvent, ProtocolEventHistory, ProtocolEventKind};
-    use chrono::Utc;
     use rstest::rstest;
     use uuid::Uuid;
 
@@ -565,7 +564,7 @@ mod tests {
         fin: bool,
     ) -> ProtocolEvent {
         ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: conn,
             kind: ProtocolEventKind::WebSocketFrame {
                 session_id: session,
@@ -1093,7 +1092,7 @@ mod tests {
     #[test]
     fn non_websocket_event_ignored() {
         let evt = ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: Uuid::new_v4(),
             kind: ProtocolEventKind::H3GoawayReceived {
                 stream_id: None,

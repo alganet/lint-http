@@ -10,8 +10,6 @@
 //! MASK bit, and length — as the wire spelled them), and accumulates the
 //! session's rows. No sharing, no locks: a direction's state belongs to its
 //! own task until the relay joins both and merges the outcomes.
-
-use chrono::Utc;
 use uuid::Uuid;
 
 use crate::lint::Violation;
@@ -72,7 +70,7 @@ impl DirectionObserver {
         for item in self.scanner.feed(chunk) {
             match item {
                 ScanItem::Frame(header) => {
-                    let stamp = Utc::now();
+                    let stamp = jiff::Timestamp::now();
                     let info = WebSocketMessageInfo {
                         direction: self.direction,
                         opcode: header.opcode,

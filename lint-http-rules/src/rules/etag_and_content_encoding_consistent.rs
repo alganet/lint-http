@@ -259,12 +259,12 @@ mod tests {
         status: u16,
         now: &[(&str, &str)],
     ) -> Vec<Violation> {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut first =
             crate::test_helpers::make_test_transaction_with_response(earlier_status, earlier);
         first.request.method = earlier_method.to_string();
         first.request.uri = "http://example/a".to_string();
-        first.timestamp = base - chrono::Duration::seconds(1);
+        first.timestamp = base - jiff::SignedDuration::from_secs(1);
 
         let mut tx = crate::test_helpers::make_test_transaction_with_response(status, now);
         tx.request.method = method.to_string();
@@ -380,7 +380,7 @@ mod tests {
     /// One finding however many earlier responses share the tag.
     #[test]
     fn one_finding_for_many_earlier_responses() {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let earlier: Vec<_> = (1..=3)
             .map(|i| {
                 let mut t = crate::test_helpers::make_test_transaction_with_response(
@@ -388,7 +388,7 @@ mod tests {
                     &[("etag", "\"123\"")],
                 );
                 t.request.uri = "http://example/a".to_string();
-                t.timestamp = base - chrono::Duration::seconds(i);
+                t.timestamp = base - jiff::SignedDuration::from_secs(i);
                 t
             })
             .collect();
@@ -448,7 +448,7 @@ mod tests {
         first: (&[u8], u64, bool, bool),
         second: (&[u8], u64, bool, bool),
     ) -> Vec<Violation> {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let make = |body: (&[u8], u64, bool, bool), at| {
             let mut tx =
                 crate::test_helpers::make_test_transaction_with_response(200, &[("etag", tag)]);
@@ -462,7 +462,7 @@ mod tests {
             tx.response_body_over_limit = body.3;
             tx
         };
-        let earlier = make(first, base - chrono::Duration::seconds(1));
+        let earlier = make(first, base - jiff::SignedDuration::from_secs(1));
         let tx = make(second, base);
         crate::test_helpers::run_rule_all(
             &EtagAndContentEncodingConsistent,
@@ -514,7 +514,7 @@ mod tests {
     /// representation: nothing is compared.
     #[test]
     fn a_body_coded_in_transit_is_not_compared() {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let make = |body: &[u8], te: Option<&str>, at| {
             let mut headers = vec![("etag", "\"t\"")];
             if let Some(te) = te {
@@ -528,7 +528,7 @@ mod tests {
             tx.response_body = Some(bytes::Bytes::copy_from_slice(body));
             tx
         };
-        let earlier = make(b"aaaa", None, base - chrono::Duration::seconds(1));
+        let earlier = make(b"aaaa", None, base - jiff::SignedDuration::from_secs(1));
         let tx = make(b"bbbbbb", Some("gzip, chunked"), base);
         let v = crate::test_helpers::run_rule_all(
             &EtagAndContentEncodingConsistent,

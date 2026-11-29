@@ -478,7 +478,6 @@ static REGISTRATION: &dyn crate::rules::Rule = &CookieLifecycle;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
 
     fn make_tx_with_req(
         uri: &str,
@@ -497,7 +496,7 @@ mod tests {
     fn make_resp_tx(
         uri: &str,
         set_cookie: Option<&str>,
-        timestamp: Option<chrono::DateTime<chrono::Utc>>,
+        timestamp: Option<jiff::Timestamp>,
     ) -> crate::http_transaction::HttpTransaction {
         let mut tx = make_tx_with_req(uri, None);
         tx.response = Some(crate::http_transaction::ResponseInfo {
@@ -537,12 +536,12 @@ mod tests {
     /// something this proxy can be sure of.
     #[test]
     fn each_finding_names_its_entry() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
         let judge = |set_cookie: &str, set_on: &str, sent_on: &str, cookie: &str| {
             let prev = make_resp_tx(set_on, Some(set_cookie), Some(ts));
             let mut tx = make_tx_with_req(sent_on, Some(cookie));
-            tx.timestamp = ts + chrono::Duration::seconds(1);
+            tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
             crate::test_helpers::run_rule(
                 &CookieLifecycle,
                 &tx,
@@ -591,11 +590,11 @@ mod tests {
     #[test]
     fn unrelated_cookie_ignored() {
         let rule = CookieLifecycle;
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         // history contains a cookie named a
         let prev = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/", Some("b=2"));
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(
             &rule,
@@ -625,10 +624,10 @@ mod tests {
         #[case] reported: bool,
     ) {
         let rule = CookieLifecycle;
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx(set_on, Some("a=1; Secure"), Some(ts));
         let mut tx = make_tx_with_req(origin, Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -647,10 +646,10 @@ mod tests {
     #[test]
     fn secure_cookie_over_https_ok() {
         let rule = CookieLifecycle;
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Secure"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -664,10 +663,10 @@ mod tests {
     #[test]
     fn cookie_sent_within_lifetime() {
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Max-Age=60"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(30);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(30);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(
             &rule,
@@ -681,10 +680,10 @@ mod tests {
     #[test]
     fn expired_cookie_sent_flagged() {
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Max-Age=1"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(5);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(5);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -699,18 +698,18 @@ mod tests {
     #[test]
     fn stale_value_flagged() {
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev1 = make_resp_tx("https://example.com/", Some("a=1; Max-Age=60"), Some(ts));
         let prev2 = sending(
             make_resp_tx(
                 "https://example.com/",
                 Some("a=2; Max-Age=60"),
-                Some(ts + chrono::Duration::seconds(10)),
+                Some(ts + jiff::SignedDuration::from_secs(10)),
             ),
             "a=1",
         );
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(20);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
         let v = crate::test_helpers::run_rule(
@@ -744,18 +743,18 @@ mod tests {
         #[case] duration_s: u64,
         #[case] expected: &[&str],
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev1 = make_resp_tx("https://example.com/", Some(first), Some(ts));
         let prev2 = sending(
             make_resp_tx(
                 "https://example.com/",
                 Some(second),
-                Some(ts + chrono::Duration::seconds(10)),
+                Some(ts + jiff::SignedDuration::from_secs(10)),
             ),
             "a=1",
         );
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(20);
         tx.timing.duration_ms = duration_s * 1000;
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
@@ -782,9 +781,9 @@ mod tests {
         #[case] departed_after_us: i64,
         #[case] expected: &[&str],
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
-        let replaced = ts + chrono::Duration::seconds(10);
+        let replaced = ts + jiff::SignedDuration::from_secs(10);
         let prev2 = sending(
             make_resp_tx("https://example.com/", Some(second), Some(replaced)),
             "a=1",
@@ -792,8 +791,8 @@ mod tests {
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
         tx.timing.duration_ms = 5;
         tx.timestamp = replaced
-            + chrono::Duration::microseconds(departed_after_us)
-            + chrono::Duration::milliseconds(5);
+            + jiff::SignedDuration::from_micros(departed_after_us)
+            + jiff::SignedDuration::from_millis(5);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
@@ -813,11 +812,11 @@ mod tests {
         #[case] left_after_us: i64,
         #[case] expected: &[&str],
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/", Some("a=2"));
         tx.timing.duration_ms = 5;
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         // Its request leaves after the judged one's record says that one
         // did, and its answer completes two milliseconds later, while the
         // judged request is still on the wire.
@@ -827,8 +826,8 @@ mod tests {
                 Some("a=2; Path=/"),
                 Some(
                     tx.departed()
-                        + chrono::Duration::microseconds(left_after_us)
-                        + chrono::Duration::milliseconds(2),
+                        + jiff::SignedDuration::from_micros(left_after_us)
+                        + jiff::SignedDuration::from_millis(2),
                 ),
             ),
             "a=1",
@@ -853,14 +852,14 @@ mod tests {
         #[case] duration_s: i64,
         #[case] expected: &[&str],
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/", Some("a=2"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let mut streaming = make_resp_tx(
             "https://example.com/",
             Some("a=2; Path=/"),
-            Some(ts + chrono::Duration::seconds(20)),
+            Some(ts + jiff::SignedDuration::from_secs(20)),
         );
         streaming.timing.duration_ms = (duration_s * 1000) as u64;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev])
@@ -893,20 +892,20 @@ mod tests {
         #[case] sent: &str,
         #[case] expected: &[&str],
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         prev1.timing.duration_ms = durations_s.0 * 1000;
         let mut prev2 = sending(
             make_resp_tx(
                 "https://example.com/",
                 Some(second),
-                Some(ts + chrono::Duration::seconds(10)),
+                Some(ts + jiff::SignedDuration::from_secs(10)),
             ),
             "a=1",
         );
         prev2.timing.duration_ms = durations_s.1 * 1000;
         let mut tx = make_tx_with_req("https://example.com/", Some(sent));
-        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(20);
         tx.timing.duration_ms = durations_s.2 * 1000;
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
@@ -937,12 +936,12 @@ mod tests {
         #[case] sent: &str,
         #[case] expected: &[&str],
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut entries = vec![sending(
             make_resp_tx(
                 "https://example.com/x/",
                 Some(second),
-                Some(ts + chrono::Duration::seconds(10)),
+                Some(ts + jiff::SignedDuration::from_secs(10)),
             ),
             "a=1",
         )];
@@ -954,7 +953,7 @@ mod tests {
             ));
         }
         let mut tx = make_tx_with_req(&format!("https://example.com{path}"), Some(sent));
-        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(20);
         let history = crate::transaction_history::TransactionHistory::from_transactions(entries);
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
         let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
@@ -1011,15 +1010,15 @@ mod tests {
         #[case] cookie: &str,
         #[case] expected: Option<&str>,
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let set1 = make_resp_tx(first.0, Some(first.1), Some(ts));
         let set2 = make_resp_tx(
             second.0,
             Some(second.1),
-            Some(ts + chrono::Duration::seconds(1)),
+            Some(ts + jiff::SignedDuration::from_secs(1)),
         );
         let mut tx = make_tx_with_req(uri, Some(cookie));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![set2, set1]);
         let found = crate::test_helpers::run_rule_all(
@@ -1065,19 +1064,19 @@ mod tests {
         #[case] cookie: &str,
         #[case] expected: Option<&str>,
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let set1 = make_resp_tx("http://example.com/a", Some(first), Some(ts));
         let held = first.split(';').next().unwrap();
         let set2 = sending(
             make_resp_tx(
                 "http://example.com/b",
                 Some(second),
-                Some(ts + chrono::Duration::seconds(1)),
+                Some(ts + jiff::SignedDuration::from_secs(1)),
             ),
             held,
         );
         let mut tx = make_tx_with_req("http://example.com/c", Some(cookie));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![set2, set1]);
         let found = crate::test_helpers::run_rule_all(
@@ -1097,10 +1096,10 @@ mod tests {
     #[test]
     fn secure_cookie_over_http_flagged() {
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Secure"), Some(ts));
         let mut tx = make_tx_with_req("http://example.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -1135,7 +1134,7 @@ mod tests {
         // plain HTTP; the rule should *not* report a secure-over-http
         // violation (the sent pair doesn't actually match the secure cookie).
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev_secure = make_resp_tx(
             "https://example.com/",
             Some("a=1; Secure; Path=/"),
@@ -1144,10 +1143,10 @@ mod tests {
         let prev_nonsecure = make_resp_tx(
             "https://example.com/specific",
             Some("a=2; Path=/specific"),
-            Some(ts + chrono::Duration::seconds(1)),
+            Some(ts + jiff::SignedDuration::from_secs(1)),
         );
         let mut tx = make_tx_with_req("http://example.com/specific", Some("a=2"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             prev_nonsecure,
             prev_secure,
@@ -1194,10 +1193,18 @@ mod tests {
         #[case] ignored: &str,
         #[case] sent: &str,
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
-            make_resp_tx(uri, Some(ignored), Some(ts - chrono::Duration::seconds(1))),
-            make_resp_tx(uri, Some(first), Some(ts - chrono::Duration::seconds(2))),
+            make_resp_tx(
+                uri,
+                Some(ignored),
+                Some(ts - jiff::SignedDuration::from_secs(1)),
+            ),
+            make_resp_tx(
+                uri,
+                Some(first),
+                Some(ts - jiff::SignedDuration::from_secs(2)),
+            ),
         ]);
         let mut tx = make_tx_with_req(uri, Some(sent));
         tx.timestamp = ts;
@@ -1217,10 +1224,10 @@ mod tests {
     #[test]
     fn path_mismatch_flagged() {
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Path=/private"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/public", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -1236,10 +1243,10 @@ mod tests {
     fn path_prefix_boundary_flagged() {
         // /foo should not match /foobar
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Path=/foo"), Some(ts));
         let mut tx = make_tx_with_req("https://example.com/foobar", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -1258,10 +1265,10 @@ mod tests {
         // A different value carried to the subdomain is another host's cookie,
         // not a stale one, so the rule must stay silent (RFC 6265 §5.4).
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         let mut tx = make_tx_with_req("https://sub.example.com/", Some("a=2"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(
             crate::test_helpers::run_rule(
@@ -1278,14 +1285,14 @@ mod tests {
     #[test]
     fn domain_mismatch_ignored() {
         let rule = CookieLifecycle;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx(
             "https://example.com/",
             Some("a=1; Domain=example.com"),
             Some(ts),
         );
         let mut tx = make_tx_with_req("https://other.com/", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -1307,7 +1314,7 @@ mod tests {
     /// an operator to fix one of three cookies and stay silent about the rest.
     #[test]
     fn every_defective_pair_is_reported() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut prev = make_resp_tx(
             "https://example.com/",
             Some("a=1; Secure; Path=/"),
@@ -1320,7 +1327,7 @@ mod tests {
             );
         }
         let mut tx = make_tx_with_req("http://example.com/public", Some("a=1; b=2; c=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
@@ -1350,14 +1357,14 @@ mod tests {
     /// still reported.
     #[test]
     fn sound_pairs_do_not_end_the_walk() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut prev = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         prev.response.as_mut().unwrap().headers.append(
             "set-cookie",
             hyper::header::HeaderValue::from_str("b=1; Path=/").unwrap(),
         );
         let mut tx = make_tx_with_req("https://example.com/public", Some("a=1; b=1; c=9"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev.clone()]);
         // `c` was never set at all, so it may predate the capture and is not a
@@ -1372,7 +1379,7 @@ mod tests {
 
         // Same two sound pairs, and a third the store says was replaced.
         let mut tx = make_tx_with_req("https://example.com/public", Some("a=1; b=2"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
@@ -1392,7 +1399,7 @@ mod tests {
     /// only the walk across pairs was ever the masking.
     #[test]
     fn one_pair_draws_one_finding() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut prev = make_resp_tx(
             "https://example.com/",
             Some("a=1; Secure; Path=/"),
@@ -1403,7 +1410,7 @@ mod tests {
             hyper::header::HeaderValue::from_str("a=2; Path=/public").unwrap(),
         );
         let mut tx = make_tx_with_req("http://example.com/public", Some("a=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
@@ -1430,13 +1437,13 @@ mod tests {
         #[case] sent: &str,
         #[case] expected: Option<&str>,
     ) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let first = make_resp_tx("https://example.com/", Some("id=1; Path=/"), Some(ts));
         let mut second = sending(
             make_resp_tx(
                 "https://example.com/",
                 None,
-                Some(ts + chrono::Duration::seconds(10)),
+                Some(ts + jiff::SignedDuration::from_secs(10)),
             ),
             "id=1",
         );
@@ -1447,7 +1454,7 @@ mod tests {
             hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
         );
         let mut tx = make_tx_with_req("https://example.com/", Some(sent));
-        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(20);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![second, first]);
         let v = crate::test_helpers::run_rule(
@@ -1466,17 +1473,17 @@ mod tests {
     #[case::latin1(0xE9)]
     #[case::ascii(b'e')]
     fn a_latin1_octet_does_not_leave_a_deleted_cookie_deleted(#[case] octet: u8) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let set = make_resp_tx("https://example.com/", Some("s=1; Path=/"), Some(ts));
         let deleted = make_resp_tx(
             "https://example.com/",
             Some("s=1; Path=/; Max-Age=0"),
-            Some(ts + chrono::Duration::seconds(5)),
+            Some(ts + jiff::SignedDuration::from_secs(5)),
         );
         let mut set_again = make_resp_tx(
             "https://example.com/",
             None,
-            Some(ts + chrono::Duration::seconds(10)),
+            Some(ts + jiff::SignedDuration::from_secs(10)),
         );
         let mut line = b"s=1; Path=/; X=caf".to_vec();
         line.push(octet);
@@ -1485,7 +1492,7 @@ mod tests {
             hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
         );
         let mut tx = make_tx_with_req("https://example.com/", Some("s=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(20);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             set_again, deleted, set,
         ]);
@@ -1506,7 +1513,7 @@ mod tests {
     #[case::another_spelling(b"city=cafe".as_slice(), Some("cookie_value_conflicting"))]
     #[case::a_stale_pair_beside_it(b"city=caf\xE9; id=1".as_slice(), Some("cookie_value_conflicting"))]
     fn a_latin1_value_is_compared_as_written(#[case] sent: &[u8], #[case] expected: Option<&str>) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut set = make_resp_tx("https://example.com/", Some("id=2; Path=/"), Some(ts));
         set.response.as_mut().unwrap().headers.append(
             "set-cookie",
@@ -1518,7 +1525,7 @@ mod tests {
             "cookie",
             hyper::header::HeaderValue::from_bytes(sent).expect("obs-text is a field value"),
         );
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![set]);
         let v = crate::test_helpers::run_rule(
             &CookieLifecycle,
@@ -1561,10 +1568,10 @@ mod tests {
     /// scope was in doubt.
     #[test]
     fn an_origin_form_target_is_judged_against_the_host_field() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("sid=abc"), Some(ts));
         let mut tx = make_origin_form_tx("/account", Some("example.com"), "sid=stale");
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
             &tx,
@@ -1586,10 +1593,10 @@ mod tests {
     /// `Secure` cookie over TLS would be accused here.
     #[test]
     fn a_secure_cookie_is_not_in_the_clear_because_the_target_states_no_scheme() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("sid=abc; Secure"), Some(ts));
         let mut tx = make_origin_form_tx("/account", Some("example.com"), "sid=abc");
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
             &tx,
@@ -1607,11 +1614,11 @@ mod tests {
     /// unsecured, the entry still fires.
     #[test]
     fn a_secure_cookie_on_a_stated_http_target_is_still_reported() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("sid=abc; Secure"), Some(ts));
         let mut tx = make_origin_form_tx("/account", Some("example.com"), "sid=abc");
         tx.request.uri = "http://example.com/account".into();
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
             &tx,
@@ -1625,11 +1632,11 @@ mod tests {
     /// Nothing names the host, so nothing here is answerable.
     #[test]
     fn an_origin_form_target_with_no_host_field_is_not_judged() {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_resp_tx("https://example.com/", Some("sid=abc"), Some(ts));
         let mut tx = make_origin_form_tx("/account", None, "sid=stale");
         tx.request.headers.remove("host");
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieLifecycle,
             &tx,

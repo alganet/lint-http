@@ -435,7 +435,7 @@ mod tests {
             "digest_auth_nonce_handling",
         ]);
         let nonce = random_nonce();
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let mut challenge = crate::test_helpers::make_test_transaction_with_response(
             401,
             &[(
@@ -443,7 +443,7 @@ mod tests {
                 make_challenge(&nonce, None, None).as_str(),
             )],
         );
-        challenge.timestamp = at - chrono::Duration::seconds(10);
+        challenge.timestamp = at - jiff::SignedDuration::from_secs(10);
         challenge.timing.duration_ms = 0;
         // Leaves at `at + left` and is answered at `at + answered`.
         let credential = |left: i64, answered: i64| {
@@ -452,7 +452,7 @@ mod tests {
                 "authorization",
                 make_auth(&nonce, Some("00000001"), None).as_str(),
             )]);
-            tx.timestamp = at + chrono::Duration::seconds(answered);
+            tx.timestamp = at + jiff::SignedDuration::from_secs(answered);
             tx.timing.duration_ms = u64::try_from((answered - left) * 1000).unwrap();
             tx
         };

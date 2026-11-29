@@ -545,9 +545,9 @@ mod tests {
         let mut offered =
             crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"v\"")]);
         offered.request.method = "GET".to_string();
-        offered.timestamp = refused.timestamp - chrono::Duration::seconds(5);
+        offered.timestamp = refused.timestamp - jiff::SignedDuration::from_secs(5);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.timestamp = refused.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = refused.timestamp + jiff::SignedDuration::from_secs(5);
         tx.request.method = "GET".to_string();
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[]);
         let run = |history: Vec<crate::http_transaction::HttpTransaction>| {
@@ -798,7 +798,7 @@ mod tests {
         let offered =
             crate::test_helpers::make_test_transaction_with_response(200, offered_headers);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.timestamp = offered.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = offered.timestamp + jiff::SignedDuration::from_secs(5);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![offered]);
         let v = crate::test_helpers::run_rule(
@@ -835,7 +835,7 @@ mod tests {
             );
         }
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.timestamp = offered.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = offered.timestamp + jiff::SignedDuration::from_secs(5);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![offered]);
         let v = crate::test_helpers::run_rule(
@@ -887,7 +887,7 @@ mod tests {
             crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"v1\"")]);
         offered.request.method = "GET".to_string();
         let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
-        tx.timestamp = offered.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = offered.timestamp + jiff::SignedDuration::from_secs(5);
         tx.request.method = method.to_string();
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(request_headers);
         let history =

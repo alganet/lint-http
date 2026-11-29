@@ -290,7 +290,7 @@ sources:
     snippet: 'A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1280
+      line: 1270
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 332
     - file: lint-http-rules/src/rules/json_content_valid.rs
@@ -300,13 +300,13 @@ sources:
     snippet: Note that even so, a CORS-preflight request never includes credentials.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1281
+      line: 1271
   - label: lint-http-rules/src/helpers/cookie.rs (3)
     section: § 4.7
     snippet: If includeCredentials is true, then the user agent should parse and store response `Set-Cookie` headers given request and response.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1279
+      line: 1269
   - label: lint-http-rules/src/helpers/fetch_destination.rs
     section: § 2.2.5
     snippet: A navigation request is a request whose destination is "document", "embed", "frame", "iframe", or "object".
@@ -3138,13 +3138,13 @@ sources:
     snippet: 'Per the grammar above, servers MUST NOT produce nameless cookies (i.e.: an empty cookie-name) as such cookies may be unpredictably serialized by UAs when sent back to the server.'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1014
+      line: 1011
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 4.1.2
     snippet: When the user agent receives a Set-Cookie header field, the user agent stores the cookie together with its attributes.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1184
+      line: 1174
   - label: lint-http-rules/src/helpers/cookie.rs (3)
     section: § 5.4
     snippet: To prevent these issues, UAs MUST match cookie name prefixes case-insensitively.
@@ -3166,7 +3166,7 @@ sources:
     snippet: If the name-value-pair string lacks a %x3D ("=") character, then the name string is empty, and the value string is the value of name-value-pair.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 975
+      line: 972
   - label: lint-http-rules/src/helpers/cookie.rs (6)
     section: § 5.6
     snippet: If the sum of the lengths of the name string and the value string is more than 4096 octets, abort this algorithm and ignore the set-cookie-string entirely.
@@ -3198,7 +3198,7 @@ sources:
     snippet: If cookie-name is empty and cookie-value is empty, abort this algorithm and ignore the cookie entirely.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 976
+      line: 973
   - label: lint-http-rules/src/helpers/cookie.rs (11)
     section: § 5.7
     snippet: 'If request-host-canonical does not domain-match (see Section 5.1.3) the domain-attribute:'
@@ -3212,15 +3212,15 @@ sources:
     snippet: 'If the cookie store contains a cookie with the same name, domain, host-only-flag, and path as the newly-created cookie:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1127
+      line: 1117
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1185
+      line: 1175
   - label: lint-http-rules/src/helpers/cookie.rs (13)
     section: § 5.7
     snippet: If the cookie was received from a request which is navigating a top-level traversable [HTML] (e.g. if the request's "reserved client" is either null or an environment whose "target browsing context"'s navigable is a top-level traversable), skip the remaining substeps and continue processing the cookie.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1285
+      line: 1275
   - label: lint-http-rules/src/helpers/cookie.rs (14)
     section: § 5.7
     snippet: If the cookie's "same-site-flag" is "None", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true.
@@ -3236,7 +3236,7 @@ sources:
     snippet: 'If the cookie''s secure-only-flag is false, and the request-uri does not denote a "secure" connection, then abort this algorithm and ignore the cookie entirely if the cookie store contains one or more cookies that meet all of the following criteria:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1349
+      line: 1339
   - label: lint-http-rules/src/helpers/cookie.rs (16)
     section: § 5.7
     snippet: 'If the cookie-name begins with a case-insensitive match for the string "__Host-", abort this algorithm and ignore the cookie entirely unless the cookie meets all the following criteria:'
@@ -3254,7 +3254,7 @@ sources:
     snippet: 'If the cookie-name is empty and either of the following conditions are true, abort this algorithm and ignore the cookie entirely:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 977
+      line: 974
   - label: lint-http-rules/src/helpers/cookie.rs (19)
     section: § 5.7
     snippet: If the request-uri does not denote a "secure" connection (as defined by the user agent), and the cookie's secure-only-flag is true, then abort these steps and ignore the cookie entirely.
@@ -3288,19 +3288,19 @@ sources:
     snippet: 'If the cookie''s same-site-flag is not "None" and the retrieval''s same-site status is "cross-site", then exclude the cookie unless all of the following conditions are met:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1284
+      line: 1274
   - label: lint-http-rules/src/helpers/cookie.rs (23)
     section: § 5.8.3
     snippet: If the cookies' name is not empty, output the cookie's name followed by the %x3D ("=") character.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1015
+      line: 1012
   - label: lint-http-rules/src/helpers/cookie.rs (24)
     section: § 5.8.3
     snippet: If the cookies' value is not empty, output the cookie's value.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 938
+      line: 935
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 241
   - label: lint-http-rules/src/helpers/cookie.rs (25)
@@ -4277,7 +4277,7 @@ sources:
     snippet: This rule allows an origin server to provide, for a given response, a longer expiration time to an HTTP/1.1 (or later) cache than to an HTTP/1.0 cache.
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 302
+      line: 301
     - file: lint-http-rules/src/violations/expires.rs
       line: 110
   - label: lint-http-core/src/http_date.rs
@@ -4287,7 +4287,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 191
     - file: lint-http-core/src/http_date.rs
-      line: 943
+      line: 947
   - label: lint-http-core/src/http_date.rs (2)
     section: § 3.3.1
     snippet: date1        = 2DIGIT SP month SP 4DIGIT
@@ -4444,7 +4444,7 @@ sources:
     snippet: unreserved  = ALPHA / DIGIT / "-" / "." / "_" / "~"
     cited_by:
     - file: lint-http-core/src/state.rs
-      line: 96
+      line: 94
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 159
     - file: lint-http-rules/src/helpers/uri.rs
@@ -5265,9 +5265,9 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 210
     - file: lint-http-core/src/http_date.rs
-      line: 931
+      line: 935
     - file: lint-http-core/src/http_date.rs
-      line: 1014
+      line: 1013
     - file: lint-http-rules/src/violations/http_date.rs
       line: 252
   - label: lint-http-core/src/http_date.rs (2)
@@ -5275,7 +5275,7 @@ sources:
     snippet: the numeric day-of-month MUST be between 1 and the number of days allowed for the specified month (in the specified year), the time-of-day MUST be in the range 00:00:00 through 23:59:60
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 930
+      line: 934
     - file: lint-http-rules/src/violations/http_date.rs
       line: 251
   - label: lint-http-core/src/http_date.rs (3)
@@ -6269,13 +6269,13 @@ sources:
     snippet: If the year-value is greater than or equal to 0 and less than or equal to 69, increment the year-value by 2000.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 339
+      line: 345
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.1.1
     snippet: If the year-value is greater than or equal to 70 and less than or equal to 99, increment the year-value by 1900.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 338
+      line: 344
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -6357,7 +6357,7 @@ sources:
     snippet: cookie-value      = *cookie-octet / ( DQUOTE *cookie-octet DQUOTE ) cookie-octet      = %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 901
+      line: 898
   - label: lint-http-rules/src/helpers/cookie.rs (5)
     section: § 4.1.1
     snippet: set-cookie-string = cookie-pair *( ";" SP cookie-av )
@@ -6375,7 +6375,7 @@ sources:
     snippet: If no such date exists, abort these steps and fail to parse the cookie-date.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1506
+      line: 1496
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 859
     - file: lint-http-rules/src/violations/cookie.rs
@@ -6385,49 +6385,49 @@ sources:
     snippet: If the year-value is greater than or equal to 70 and less than or
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1483
+      line: 1473
   - label: lint-http-rules/src/helpers/cookie.rs (7)
     section: § 5.1.1
     snippet: The user agent MUST use an algorithm equivalent to the following algorithm to parse a cookie-date.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1402
+      line: 1392
   - label: lint-http-rules/src/helpers/cookie.rs (8)
     section: § 5.1.1
     snippet: day-of-month    = 1*2DIGIT ( non-digit *OCTET )
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1450
+      line: 1440
   - label: lint-http-rules/src/helpers/cookie.rs (9)
     section: § 5.1.1
     snippet: delimiter       = %x09 / %x20-2F / %x3B-40 / %x5B-60 / %x7B-7E
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1405
+      line: 1395
   - label: lint-http-rules/src/helpers/cookie.rs (10)
     section: § 5.1.1
     snippet: hms-time        = time-field ":" time-field ":" time-field
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1443
+      line: 1433
   - label: lint-http-rules/src/helpers/cookie.rs (11)
     section: § 5.1.1
     snippet: month           = ( "jan" / "feb" / "mar" / "apr" /
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1457
+      line: 1447
   - label: lint-http-rules/src/helpers/cookie.rs (12)
     section: § 5.1.1
     snippet: the day-of-month-value is less than 1 or greater than 31,
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1490
+      line: 1480
   - label: lint-http-rules/src/helpers/cookie.rs (13)
     section: § 5.1.1
     snippet: year            = 2*4DIGIT ( non-digit *OCTET )
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1467
+      line: 1457
   - label: cookie domain-match
     section: § 5.1.3
     snippet: A string domain-matches a given domain string if at least one of the following conditions hold
@@ -6499,7 +6499,7 @@ sources:
     snippet: If the user agent does not ignore the Set-Cookie header field in its entirety, the user agent MUST parse the field-value of the Set-Cookie header field as a set-cookie-string (defined below).
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1113
+      line: 1103
   - label: lint-http-rules/src/helpers/cookie.rs (23)
     section: § 5.2
     snippet: Remove any leading or trailing WSP characters from the name string and the value string.
@@ -6541,7 +6541,7 @@ sources:
     snippet: Otherwise, let the expiry-time be the current date and time plus delta-seconds seconds.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 884
+      line: 885
   - label: cookie Path attribute
     section: § 5.2.4
     snippet: 'If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):'
@@ -6565,7 +6565,7 @@ sources:
     snippet: A user agent MAY ignore a received cookie in its entirety.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1282
+      line: 1272
   - label: the host-only domain
     section: § 5.3
     snippet: Set the cookie's domain to the canonicalized request-host.
@@ -6595,9 +6595,9 @@ sources:
     snippet: Output the cookie's name, the %x3D ("=") character, and the cookie's value.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 922
+      line: 919
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1016
+      line: 1013
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 240
   - label: lint-http-rules/src/helpers/cookie.rs (33)
@@ -6617,9 +6617,9 @@ sources:
     snippet: 'The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1056
+      line: 1053
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1283
+      line: 1273
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 74
     - file: lint-http-rules/src/violations/cookie.rs
@@ -6842,7 +6842,7 @@ sources:
     snippet: The endpoints of a connection MUST negotiate the use of any extensions during the opening handshake.
     cited_by:
     - file: lint-http-core/src/protocol_event.rs
-      line: 72
+      line: 70
     - file: lint-http-rules/src/rules/websocket_frame_opcode_sequence.rs
       line: 133
   - label: lint-http-core/src/protocol_event.rs (2)
@@ -6850,13 +6850,13 @@ sources:
     snippet: Note that the client is only offering to use any advertised extensions and MUST NOT use them unless the server indicates that it wishes to use the extension.
     cited_by:
     - file: lint-http-core/src/protocol_event.rs
-      line: 74
+      line: 72
   - label: lint-http-core/src/protocol_event.rs (3)
     section: § 9.1
     snippet: The extensions listed by the server in response represent the extensions actually in use for the connection.
     cited_by:
     - file: lint-http-core/src/protocol_event.rs
-      line: 73
+      line: 71
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 385
     - file: lint-http/src/proxy/websocket/mod.rs
@@ -7254,7 +7254,7 @@ sources:
     - file: lint-http-rules/src/violations/websocket_frame.rs
       line: 318
     - file: lint-http/src/proxy/websocket/observer.rs
-      line: 98
+      line: 96
   - label: websocket_frame (12)
     section: § 5.5.1
     snippet: The application MUST NOT send any more data frames after sending a Close frame.
@@ -11310,7 +11310,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 321
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 295
+      line: 294
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 120
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -12380,7 +12380,7 @@ sources:
     snippet: OWS            = *( SP / HTAB )
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 566
+      line: 572
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1407
     - file: lint-http-rules/src/helpers/headers.rs
@@ -12454,13 +12454,13 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 30
     - file: lint-http-core/src/http_date.rs
-      line: 435
+      line: 441
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.6.7
     snippet: A sender MUST NOT generate additional whitespace in an HTTP-date beyond that specifically included as SP in the grammar
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 481
+      line: 487
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 870
     - file: lint-http-rules/src/violations/http_date.rs
@@ -12484,9 +12484,9 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 241
     - file: lint-http-core/src/http_date.rs
-      line: 480
+      line: 486
     - file: lint-http-core/src/http_date.rs
-      line: 768
+      line: 772
   - label: lint-http-core/src/http_date.rs (6)
     section: § 5.6.7
     snippet: Recipients of a timestamp value in rfc850-date format, which uses a two-digit year, MUST interpret a timestamp that appears to be more than 50 years in the future as representing the most recent year in the past that had the same last two digits.
@@ -12500,9 +12500,9 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 208
     - file: lint-http-core/src/http_date.rs
-      line: 656
+      line: 662
     - file: lint-http-core/src/http_date.rs
-      line: 732
+      line: 736
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 888
     - file: lint-http-rules/src/violations/http_date.rs
@@ -12514,7 +12514,7 @@ sources:
     snippet: When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 719
+      line: 723
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 208
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
@@ -12538,13 +12538,13 @@ sources:
     snippet: obs-date = rfc850-date / asctime-date
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 720
+      line: 724
   - label: lint-http-core/src/http_transaction.rs
     section: § 15
     snippet: 'A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges.'
     cited_by:
     - file: lint-http-core/src/http_transaction.rs
-      line: 102
+      line: 101
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 24
     - file: lint-http-rules/src/violations/status.rs
@@ -12652,7 +12652,7 @@ sources:
     snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'
     cited_by:
     - file: lint-http-core/src/state.rs
-      line: 57
+      line: 55
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1093
   - label: lint-http-core/src/state.rs (2)
@@ -12660,7 +12660,7 @@ sources:
     snippet: If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent.
     cited_by:
     - file: lint-http-core/src/state.rs
-      line: 55
+      line: 53
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1091
   - label: lint-http-core/src/state.rs (3)
@@ -12668,7 +12668,7 @@ sources:
     snippet: The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner.
     cited_by:
     - file: lint-http-core/src/state.rs
-      line: 54
+      line: 52
     - file: lint-http-rules/src/helpers/authority.rs
       line: 237
     - file: lint-http-rules/src/helpers/authority.rs
@@ -12680,7 +12680,7 @@ sources:
     snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
     cited_by:
     - file: lint-http-core/src/state.rs
-      line: 53
+      line: 51
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1090
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
@@ -12692,7 +12692,7 @@ sources:
     snippet: When not being used as the target of an OPTIONS request, an empty path component is equivalent to an absolute path of "/", so the normal form is to provide a path of "/" instead.
     cited_by:
     - file: lint-http-core/src/state.rs
-      line: 56
+      line: 54
   - label: lint-http-rules/src/answers_still_arriving.rs
     section: § 10.1.1
     snippet: A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server).
@@ -13650,7 +13650,7 @@ sources:
     snippet: Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1314
+      line: 1304
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 502
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
@@ -14004,7 +14004,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 258
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 199
+      line: 198
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 209
     - file: lint-http-rules/src/violations/etag.rs
@@ -16797,7 +16797,7 @@ sources:
     snippet: When a stored response is used to satisfy a request without validation, a cache MUST generate an Age header field (Section 5.1), replacing any present in the response with a value equal to the stored response's current_age; see Section 4.2.3.
     cited_by:
     - file: lint-http-rules/src/rules/cache_coherence.rs
-      line: 376
+      line: 374
   - label: cache_coherence (2)
     section: § 4.3.5
     snippet: A response to the HEAD method is identical to what an equivalent request made with a GET would have been, without sending the content.
@@ -17069,7 +17069,7 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 231
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 250
+      line: 249
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 641
   - label: caching_directive_interaction (3)
@@ -17131,7 +17131,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 178
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 340
+      line: 339
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 284
   - label: expires_and_cache_control_consistent
@@ -17139,7 +17139,7 @@ sources:
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 333
+      line: 332
   - label: expires_and_cache_control_consistent (2)
     section: § 4.2.3
     snippet: apparent_age = max(0, response_time - date_value)
@@ -17151,7 +17151,7 @@ sources:
     snippet: If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field.
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 332
+      line: 331
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 203
     - file: lint-http-rules/src/violations/expires.rs
@@ -17167,7 +17167,7 @@ sources:
     snippet: The Expires field value is an HTTP-date timestamp, as defined in Section 5.6.7 of [HTTP].
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 189
+      line: 188
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 153
     - file: lint-http-rules/src/violations/expires.rs
@@ -17215,7 +17215,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 677
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 473
+      line: 491
     - file: lint-http-rules/src/violations/delta_seconds.rs
       line: 39
   - label: delta-seconds
@@ -17241,31 +17241,31 @@ sources:
     snippet: A "fresh" response is one whose age has not yet exceeded its freshness lifetime. Conversely, a "stale" response is one where it has.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 643
+      line: 642
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
     section: § 4.2
     snippet: response_is_fresh = (freshness_lifetime > current_age)
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 644
+      line: 643
     - file: lint-http-rules/src/rules/cache_coherence.rs
-      line: 362
+      line: 360
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 179
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 276
+      line: 275
   - label: lint-http-rules/src/helpers/cache_control.rs (4)
     section: § 4.2.1
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field (using the time the message was received if it is not present, as per Section 6.6.1 of [HTTP]), or
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 585
+      line: 584
   - label: lint-http-rules/src/helpers/cache_control.rs (5)
     section: § 4.2.1
     snippet: Note that this calculation is intended to reduce clock skew by using the clock information provided by the origin server whenever possible.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 595
+      line: 594
   - label: lint-http-rules/src/helpers/cache_control.rs (6)
     section: § 4.2.3
     snippet: apparent_age = max(0, response_time - date_value);
@@ -17273,9 +17273,9 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 498
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 527
+      line: 529
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 645
+      line: 644
   - label: lint-http-rules/src/helpers/cache_control.rs (7)
     section: § 4.2.3
     snippet: corrected_age_value = age_value + response_delay;
@@ -17289,9 +17289,9 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 497
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 549
+      line: 551
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 275
+      line: 274
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 202
   - label: lint-http-rules/src/helpers/cache_control.rs (9)
@@ -17299,7 +17299,7 @@ sources:
     snippet: corrected_initial_age = max(apparent_age, corrected_age_value);
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 646
+      line: 645
   - label: lint-http-rules/src/helpers/cache_control.rs (10)
     section: § 4.2.3
     snippet: current_age = corrected_initial_age + resident_time;
@@ -17317,9 +17317,9 @@ sources:
     snippet: A cache MUST NOT generate a stale response unless it is disconnected or doing so is explicitly permitted by the client or origin server
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 648
+      line: 647
     - file: lint-http-rules/src/rules/cache_coherence.rs
-      line: 349
+      line: 347
     - file: lint-http-rules/src/violations/cache.rs
       line: 22
     - file: lint-http-rules/src/violations/cache.rs
@@ -17331,7 +17331,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 496
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 548
+      line: 550
     - file: lint-http-rules/src/rules/age_header_numeric.rs
       line: 89
   - label: lint-http-rules/src/helpers/cache_control.rs (14)
@@ -17385,7 +17385,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 454
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 647
+      line: 646
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 118
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
@@ -17409,7 +17409,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
       line: 262
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 288
+      line: 287
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 131
     - file: lint-http-rules/src/rules/no_store_enforced.rs
@@ -17447,13 +17447,13 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 217
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 341
+      line: 340
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 245
+      line: 244
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 269
+      line: 268
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 296
+      line: 295
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
       line: 109
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -17699,7 +17699,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 165
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 301
+      line: 300
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 162
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
@@ -19830,13 +19830,13 @@ sources:
     snippet: If a targeted field in a given response is empty, or a parsing error is encountered, that field MUST be ignored by the cache (i.e., it behaves as if the field were not present, likely falling back to other cache-control mechanisms present).
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 690
+      line: 689
   - label: lint-http-rules/src/helpers/cache_control.rs (2)
     section: § 2.1
     snippet: Implementations SHOULD NOT consume values that violate these inferred constraints.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 691
+      line: 690
     - file: lint-http-rules/src/violations/cdn_cache_control.rs
       line: 60
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
@@ -19844,7 +19844,7 @@ sources:
     snippet: Targeted fields are Dictionary Structured Fields (Section 3.2 of [STRUCTURED-FIELDS]).
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 689
+      line: 688
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 192
   - label: lint-http-rules/src/helpers/cache_control.rs (4)
@@ -19852,25 +19852,25 @@ sources:
     snippet: The semantics and precedence of cache directives in a targeted field are the same as those in Cache-Control.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 693
+      line: 692
   - label: lint-http-rules/src/helpers/cache_control.rs (5)
     section: § 2.2
     snippet: the cache MUST select the first (in target-list order) field with a valid, non-empty value and use its value to determine the caching policy for the response, and it MUST ignore the Cache-Control and Expires header fields in that response, unless no valid, non-empty value is available from the listed header fields.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 692
+      line: 691
   - label: lint-http-rules/src/helpers/cache_control.rs (6)
     section: § 2.4
     snippet: However, this suffix MUST NOT be used on its own to identify targeted fields; it is only a convention.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 695
+      line: 694
   - label: lint-http-rules/src/helpers/cache_control.rs (7)
     section: § 3
     snippet: It applies to caches that are part of a distributed network that operate on behalf of an origin server (commonly called a CDN).
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 694
+      line: 693
 - label: RFC 9218
   url: https://www.rfc-editor.org/rfc/rfc9218.html
   fragments:
@@ -20502,7 +20502,7 @@ sources:
     snippet: Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 704
+      line: 703
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 852
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs

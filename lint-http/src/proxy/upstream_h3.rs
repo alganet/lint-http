@@ -581,7 +581,7 @@ fn emit_upstream_h3_event(kind: ProtocolEventKind, connection_id: Uuid, shared: 
         return;
     };
     let pe = ProtocolEvent {
-        timestamp: chrono::Utc::now(),
+        timestamp: jiff::Timestamp::now(),
         connection_id,
         kind,
     };

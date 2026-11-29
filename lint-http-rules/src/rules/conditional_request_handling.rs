@@ -2172,7 +2172,7 @@ mod tests {
         mut tx: crate::http_transaction::HttpTransaction,
         seconds: i64,
     ) -> crate::http_transaction::HttpTransaction {
-        tx.timestamp -= chrono::Duration::seconds(seconds);
+        tx.timestamp -= jiff::SignedDuration::from_secs(seconds);
         tx
     }
 

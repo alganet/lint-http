@@ -142,7 +142,7 @@ impl Rule for SunsetAndDeprecationConsistent {
             // it owns the reading of. There is nothing here to compare such a
             // line with, so there is nothing to say about it -- which is why an
             // unreadable line is skipped and not counted.
-            let sunsets: Vec<(String, chrono::DateTime<chrono::Utc>)> = resp
+            let sunsets: Vec<(String, jiff::Timestamp)> = resp
                 .headers
                 .get_all("sunset")
                 .iter()
@@ -215,7 +215,7 @@ impl Rule for SunsetAndDeprecationConsistent {
             if let Some((dep_raw, dep_secs)) = deprecation_opt {
                 let allowed_skew = 60;
                 for (sun_raw, sun_dt) in sunsets {
-                    if dep_secs > sun_dt.timestamp() + allowed_skew {
+                    if dep_secs > sun_dt.as_second() + allowed_skew {
                         out.push(ctx.report_with(&SUNSET_CONFLICTING, format!(
                             "Deprecation '{}' indicates a time after Sunset '{}'; the Sunset timestamp must not be earlier than Deprecation",
                             dep_raw, sun_raw

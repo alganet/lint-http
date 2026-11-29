@@ -60,7 +60,6 @@ use crate::violations::ViolationDef;
 /// `Expires` beside `private` that is not the directive's own instant is
 /// reported, and its message names that repair instead of agreement.
 static DECLARED: &[&ViolationDef] = &[&EXPIRES_CONFLICTING];
-use chrono::{DateTime, Utc};
 
 /// If `Expires` and `Cache-Control` are both present, `Expires` should not promise the caches
 /// that read only it more freshness than the directives give. `Cache-Control: max-age` /
@@ -203,9 +202,9 @@ impl Rule for ExpiresAndCacheControlConsistent {
             // names its instant to anyone reading it, so `Date` plus `max-age`
             // landing on that same instant is one lifetime written twice — and
             // reporting it as two was a verdict about the spelling.
-            let readable_by_recipient: Option<DateTime<Utc>> =
+            let readable_by_recipient: Option<jiff::Timestamp> =
                 crate::http_date::header_timestamp(&resp.headers, "expires");
-            let expires_meant: Option<DateTime<Utc>> =
+            let expires_meant: Option<jiff::Timestamp> =
                 crate::http_date::intended_timestamp(expires_raw);
 
             // The Cache-Control directives this rule compares against Expires.
@@ -369,6 +368,7 @@ impl Rule for ExpiresAndCacheControlConsistent {
                         "keeps reusing what every other cache revalidates (RFC 9111 \u{a7}4.2.1, \u{a7}5.3)",
                     )
                 };
+                let expires = lint_http_core::time::display(expires);
                 return Some(ctx.report_with(&EXPIRES_CONFLICTING, format!(
                         "Expires {expires} tells a cache that reads only it that the response is fresh until then, beside a Cache-Control '{directive}' that {does}: that cache {so}{as_written}"
                     )));
@@ -415,15 +415,23 @@ impl Rule for ExpiresAndCacheControlConsistent {
                     // them tells them more under one reading and less under the
                     // other, and is not certainly the direction reported here.
                     // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value)"
-                    let expected = date_ref + chrono::Duration::seconds(max_age);
-                    let expected_after_age = date_ref + chrono::Duration::seconds(max_age - age);
+                    //
+                    // A sum past the last instant a timestamp holds is no
+                    // instant, and no `Expires` is later than it: nothing is
+                    // said, where the `+` panicked on a `Date` late in 9999.
+                    let expected = date_ref
+                        .checked_add(jiff::SignedDuration::from_secs(max_age))
+                        .ok()?;
+                    let expected_after_age = date_ref
+                        .checked_add(jiff::SignedDuration::from_secs(max_age.saturating_sub(age)))
+                        .ok()?;
                     let longest =
                         longest_reading_ends(date_ref, expected, max_age, max_age_as_written);
                     // Allow a small leeway (1 second) for formatting/rounding differences
-                    let later =
-                        longest.is_some_and(|longest| (expires - longest).num_seconds() > 1);
-                    let on_neither = (expected - expires).num_seconds().abs() > 1
-                        && (expected_after_age - expires).num_seconds().abs() > 1;
+                    let later = longest
+                        .is_some_and(|longest| expires.duration_since(longest).as_secs() > 1);
+                    let on_neither = expected.duration_since(expires).as_secs().abs() > 1
+                        && expected_after_age.duration_since(expires).as_secs().abs() > 1;
                     // Beside `private` the line is `Date`, which every future
                     // `Expires` has crossed: a cache that cannot read the
                     // directive may share the response until then, however much
@@ -434,21 +442,31 @@ impl Rule for ExpiresAndCacheControlConsistent {
                     if cc_private && on_neither {
                         return Some(ctx.report_with(&EXPIRES_CONFLICTING, format!(
                                 "Expires {} is a future instant beside private and max-age={}, and a cache that reads only Expires cannot read `private` and may share the response until then — write Expires at or before Date (RFC 9111 §5.3){}",
-                                expires, max_age_as_written, as_written
+                                lint_http_core::time::display(expires),
+                                max_age_as_written,
+                                as_written
                             )));
                     }
                     if let Some(expected) = longest.filter(|_| !cc_private && later) {
-                        let spent = if age > 0 {
-                            format!(
-                                ", and later still than the {} left once the Age: {age} it arrived with is taken off",
-                                expected - chrono::Duration::seconds(age)
-                            )
-                        } else {
-                            String::new()
-                        };
+                        let spent = expected
+                            .checked_sub(jiff::SignedDuration::from_secs(age))
+                            .ok()
+                            .filter(|_| age > 0)
+                            .map(|left| {
+                                format!(
+                                    ", and later still than the {} left once the Age: {age} it arrived with is taken off",
+                                    lint_http_core::time::display(left)
+                                )
+                            })
+                            .unwrap_or_default();
                         return Some(ctx.report_with(&EXPIRES_CONFLICTING, format!(
                                 "Expires {} is later than the {} that Date + max-age={} names{}, so a cache that reads only Expires keeps reusing the response after every cache reading the directive has stopped — write Expires no later than {} (RFC 9111 §5.3){}",
-                                expires, expected, max_age_as_written, spent, expected, as_written
+                                lint_http_core::time::display(expires),
+                                lint_http_core::time::display(expected),
+                                max_age_as_written,
+                                spent,
+                                lint_http_core::time::display(expected),
+                                as_written
                             )));
                     }
                 }
@@ -472,16 +490,17 @@ impl Rule for ExpiresAndCacheControlConsistent {
 /// says so.
 // cite(RFC 9111 § 1.2.2): "If a cache receives a delta-seconds value greater than the greatest integer it can represent, or if any of its subsequent calculations overflows, the cache MUST consider the value to be 2147483648"
 fn longest_reading_ends(
-    date: chrono::DateTime<chrono::Utc>,
-    expected: chrono::DateTime<chrono::Utc>,
+    date: jiff::Timestamp,
+    expected: jiff::Timestamp,
     max_age: i64,
     written: &str,
-) -> Option<chrono::DateTime<chrono::Utc>> {
+) -> Option<jiff::Timestamp> {
     if max_age != crate::helpers::cache_control::DELTA_SECONDS_CAP {
         return Some(expected);
     }
     let digits = written.trim_matches('"').parse::<i64>().ok()?;
-    date.checked_add_signed(chrono::Duration::try_seconds(digits)?)
+    date.checked_add(jiff::SignedDuration::from_secs(digits))
+        .ok()
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -690,8 +709,8 @@ mod tests {
     /// A lifetime past 2^31 is clamped only by a cache that cannot hold it
     /// (RFC 9111 § 1.2.2); one that can keeps the digits, so "after every
     /// cache reading the directive has stopped" is said only past `Date +` the
-    /// digits as written. Thirteen digits reach past the last instant a
-    /// `DateTime` holds (this panicked once), and an `Expires` in 2100 is
+    /// digits as written. Twelve digits reach past the last instant a
+    /// timestamp holds (thirteen panicked once), and an `Expires` in 2100 is
     /// earlier than them: nothing is said. `max-age=3000000000` ends in 2121,
     /// past the clamp's 2094: an `Expires` in 2100 is between the two readings
     /// and draws nothing, one in 2200 is later than both and names the digits.
@@ -834,6 +853,34 @@ mod tests {
             expect_violation,
             "headers={headers:?} gave {v:?}"
         );
+    }
+
+    /// `Date + max-age` past the last instant a timestamp holds is no instant,
+    /// and no `Expires` is later than it: nothing is said, where the sum
+    /// panicked on a `Date` late in 9999. The same with an `Age` taken off,
+    /// and with digits wider than the clamp.
+    #[rstest]
+    #[case("max-age=3600", None)]
+    #[case("max-age=3600", Some("100"))]
+    #[case("max-age=9999999999999", Some("100"))]
+    fn a_lifetime_past_the_calendar_says_nothing(#[case] cc: &str, #[case] age: Option<&str>) {
+        let mut headers = vec![
+            ("cache-control", cc),
+            ("date", "Fri, 31 Dec 9999 23:00:00 GMT"),
+            ("expires", "Fri, 31 Dec 9999 23:59:59 GMT"),
+        ];
+        headers.extend(age.map(|a| ("age", a)));
+        let tx = make_test_transaction_with_response(200, &headers);
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "expires_and_cache_control_consistent",
+        ]);
+        let found = crate::test_helpers::run_rule(
+            &ExpiresAndCacheControlConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert!(found.is_none(), "{found:?}");
     }
 
     /// Beside `private`, both of the usual repairs expose the response to a
@@ -1012,14 +1059,11 @@ mod tests {
     #[test]
     fn missing_date_header_uses_now_and_reports_violation_for_no_cache_future_expires(
     ) -> anyhow::Result<()> {
-        use chrono::{TimeZone, Utc};
-        // Use a far-future Expires so comparison with Utc::now() is predictable. Build the
-        // RFC1123 string using chrono so weekday matches and parsing succeeds.
-        let dt = Utc
-            .with_ymd_and_hms(2125, 10, 21, 8, 28, 0)
-            .single()
+        // Use a far-future Expires so comparison with jiff::Timestamp::now() is predictable. Build the
+        // RFC1123 string from a civil date so weekday matches and parsing succeeds.
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
             .unwrap();
-        let expires = dt.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let expires = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let tx = make_test_transaction_with_response(
             200,
             &[("cache-control", "no-cache"), ("expires", &expires)],
@@ -1046,15 +1090,12 @@ mod tests {
 
     #[test]
     fn parse_far_future_expires_works() -> anyhow::Result<()> {
-        use chrono::{Datelike, TimeZone, Utc};
         // Build a valid RFC1123 date far in the future so parsing is predictable
-        let dt = Utc
-            .with_ymd_and_hms(2125, 10, 21, 8, 28, 0)
-            .single()
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
             .unwrap();
-        let s = dt.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let s = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let parsed = crate::http_date::parse_http_date_to_datetime(&s)?;
-        assert_eq!(parsed.year(), 2125);
+        assert_eq!(lint_http_core::time::utc(parsed).year(), 2125);
         Ok(())
     }
 
@@ -1126,13 +1167,10 @@ mod tests {
 
     #[test]
     fn no_store_and_future_expires_reports_violation() -> anyhow::Result<()> {
-        use chrono::{TimeZone, Utc};
         // Use far future to avoid flakiness
-        let dt = Utc
-            .with_ymd_and_hms(2125, 10, 21, 8, 28, 0)
-            .single()
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
             .unwrap();
-        let expires = dt.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let expires = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let tx = make_test_transaction_with_response(
             200,
             &[("cache-control", "no-store"), ("expires", &expires)],
@@ -1160,12 +1198,9 @@ mod tests {
         // two cache-control header fields appended: one is no-cache which should trigger violation
         hm.append("cache-control", HeaderValue::from_static("public"));
         hm.append("cache-control", HeaderValue::from_static("no-cache"));
-        use chrono::{TimeZone, Utc};
-        let dt = Utc
-            .with_ymd_and_hms(2125, 10, 21, 8, 28, 0)
-            .single()
+        let dt = lint_http_core::time::from_utc(jiff::civil::date(2125, 10, 21).at(8, 28, 0, 0))
             .unwrap();
-        let expires_s = dt.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let expires_s = dt.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         hm.insert("expires", HeaderValue::from_str(&expires_s).unwrap());
         tx.response.as_mut().unwrap().headers = hm;
         // Sanity-check the headers we just built; ensure both cache-control header fields are present

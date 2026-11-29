@@ -1280,12 +1280,12 @@ mod tests {
         #[case] expected: Option<&str>,
     ) {
         let rule = HeadResponseHeadersMatchGet;
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut first = make_prev_with_headers(&[("content-length", older)]);
-        first.timestamp = base - chrono::Duration::seconds(2);
+        first.timestamp = base - jiff::SignedDuration::from_secs(2);
         let mut second = make_prev_with_headers(&[("content-length", newer)]);
         second.request.uri = first.request.uri.clone();
-        second.timestamp = base - chrono::Duration::seconds(1);
+        second.timestamp = base - jiff::SignedDuration::from_secs(1);
         let mut head = make_head_with_headers(&[("content-length", head_length)]);
         head.request.uri = first.request.uri.clone();
         head.timestamp = base;

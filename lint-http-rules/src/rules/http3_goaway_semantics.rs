@@ -207,7 +207,6 @@ mod tests {
     use super::*;
     use crate::protocol_event::MessageDirection;
     use crate::protocol_event::{ProtocolEvent, ProtocolEventHistory, ProtocolEventKind};
-    use chrono::{DateTime, Utc};
     use uuid::Uuid;
 
     fn make_config() -> crate::config::Config {
@@ -215,13 +214,11 @@ mod tests {
     }
 
     /// Fixed base timestamp so tests never depend on wall-clock ordering.
-    fn base_ts() -> DateTime<Utc> {
-        chrono::DateTime::parse_from_rfc3339("2025-01-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn base_ts() -> jiff::Timestamp {
+        "2025-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
-    fn make_event_at(conn: Uuid, kind: ProtocolEventKind, ts: DateTime<Utc>) -> ProtocolEvent {
+    fn make_event_at(conn: Uuid, kind: ProtocolEventKind, ts: jiff::Timestamp) -> ProtocolEvent {
         ProtocolEvent {
             timestamp: ts,
             connection_id: conn,
@@ -567,7 +564,7 @@ mod tests {
                 stream_id: Some(10),
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let stream = make_event_at(conn, ProtocolEventKind::H3StreamOpened { stream_id: 2 }, t);
         let history = ProtocolEventHistory::new(vec![goaway, stream]);
@@ -586,7 +583,7 @@ mod tests {
         let closed = make_event_at(
             conn,
             ProtocolEventKind::H3StreamClosed { stream_id: 1 },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let goaway = make_event_at(
             conn,
@@ -616,7 +613,7 @@ mod tests {
                 stream_id: Some(6),
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let g2 = make_event_at(
             conn,

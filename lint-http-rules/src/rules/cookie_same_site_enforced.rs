@@ -250,7 +250,6 @@ static REGISTRATION: &dyn crate::rules::Rule = &CookieSameSiteEnforced;
 mod tests {
     use super::*;
     use crate::test_helpers::{make_headers_from_pairs, make_test_transaction};
-    use chrono::Utc;
     use hyper::header::HeaderValue;
 
     fn make_tx_with_req(
@@ -270,7 +269,7 @@ mod tests {
     fn make_resp_tx(
         uri: &str,
         set_cookie: Option<&str>,
-        timestamp: Option<chrono::DateTime<chrono::Utc>>,
+        timestamp: Option<jiff::Timestamp>,
     ) -> crate::http_transaction::HttpTransaction {
         let mut tx = make_tx_with_req(uri, None);
         tx.response = Some(crate::http_transaction::ResponseInfo {
@@ -318,12 +317,12 @@ mod tests {
     #[test]
     fn every_cookie_the_request_sent_is_answered_for() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             make_resp_tx(
                 "https://example.com/",
                 Some("b=2; SameSite=Strict"),
-                Some(ts + chrono::Duration::seconds(1)),
+                Some(ts + jiff::SignedDuration::from_secs(1)),
             ),
             make_resp_tx(
                 "https://example.com/",
@@ -332,7 +331,7 @@ mod tests {
             ),
         ]);
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1; b=2"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         tx.request
             .headers
             .append("sec-fetch-site", HeaderValue::from_static("cross-site"));
@@ -369,7 +368,7 @@ mod tests {
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
                 Some("a=1; SameSite=Strict"),
-                Some(Utc::now()),
+                Some(jiff::Timestamp::now()),
             )]);
         assert!(crate::test_helpers::run_rule(
             &rule,
@@ -385,7 +384,7 @@ mod tests {
     #[test]
     fn fetch_site_none_skips() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -410,7 +409,7 @@ mod tests {
     #[test]
     fn fetch_site_invalid_skips() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -435,7 +434,7 @@ mod tests {
     #[test]
     fn unrelated_cookie_does_not_report() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         // history sets cookie b; request sends cookie a
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
@@ -461,7 +460,7 @@ mod tests {
     #[test]
     fn secure_cookie_over_http_ignored_for_samesite() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "http://example.com/",
@@ -488,7 +487,7 @@ mod tests {
     fn strict_cookie_cross_site_reports() {
         let rule = CookieSameSiteEnforced;
         // history sets a Strict cookie
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let htx = make_resp_tx(
             "https://example.com/",
             Some("a=1; SameSite=Strict"),
@@ -517,7 +516,7 @@ mod tests {
     #[test]
     fn lax_cookie_cross_site_non_nav_reports() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -546,7 +545,7 @@ mod tests {
     #[test]
     fn lax_cookie_cross_site_nav_get_allowed() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -589,7 +588,7 @@ mod tests {
         #[case] reported: bool,
     ) {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -617,7 +616,7 @@ mod tests {
     #[test]
     fn lax_cookie_cross_site_nav_head_allowed() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -646,7 +645,7 @@ mod tests {
     #[test]
     fn none_cookie_cross_site_allowed() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -671,7 +670,7 @@ mod tests {
     #[test]
     fn unspecified_treated_as_lax() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -748,12 +747,12 @@ mod tests {
         #[case] attributes: &str,
         #[case] expected: Option<&str>,
     ) {
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let mut history = Vec::new();
         let mut last = make_resp_tx(
             "https://example.com/",
             None,
-            Some(ts + chrono::Duration::seconds(5)),
+            Some(ts + jiff::SignedDuration::from_secs(5)),
         );
         let mut line = format!("pref=1; Path=/; {attributes}; X=caf").into_bytes();
         line.push(octet);
@@ -771,7 +770,7 @@ mod tests {
         }
         let history = crate::transaction_history::TransactionHistory::from_transactions(history);
         let mut tx = make_tx_with_req("https://example.com/", Some("pref=1"));
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         tx.request
             .headers
             .append("sec-fetch-site", HeaderValue::from_static("cross-site"));
@@ -809,7 +808,7 @@ mod tests {
     #[test]
     fn same_site_context_allows_strict() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -834,7 +833,7 @@ mod tests {
     #[test]
     fn mismatched_cookie_value_does_not_report() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -878,14 +877,14 @@ mod tests {
     /// enforce on the ordinary HTTP/1.1 request.
     #[test]
     fn an_origin_form_target_is_judged_against_the_host_field() {
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let prev = make_resp_tx(
             "https://example.com/",
             Some("sid=abc; SameSite=Strict; Path=/"),
             Some(ts),
         );
         let mut tx = make_origin_form_tx("/account", Some("example.com"), "sid=abc");
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieSameSiteEnforced,
             &tx,
@@ -905,14 +904,14 @@ mod tests {
     /// this rule is most for.
     #[test]
     fn a_secure_cookie_is_still_the_candidate_when_the_target_states_no_scheme() {
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let prev = make_resp_tx(
             "https://example.com/",
             Some("sid=abc; Secure; SameSite=Strict; Path=/"),
             Some(ts),
         );
         let mut tx = make_origin_form_tx("/account", Some("example.com"), "sid=abc");
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieSameSiteEnforced,
             &tx,
@@ -929,7 +928,7 @@ mod tests {
     /// declines rather than choosing none.
     #[test]
     fn an_origin_form_target_with_no_host_field_is_not_judged() {
-        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let ts = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
         let prev = make_resp_tx(
             "https://example.com/",
             Some("sid=abc; SameSite=Strict; Path=/"),
@@ -937,7 +936,7 @@ mod tests {
         );
         let mut tx = make_origin_form_tx("/account", None, "sid=abc");
         tx.request.headers.remove("host");
-        tx.timestamp = ts + chrono::Duration::seconds(1);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(1);
         let found = crate::test_helpers::run_rule_all(
             &CookieSameSiteEnforced,
             &tx,

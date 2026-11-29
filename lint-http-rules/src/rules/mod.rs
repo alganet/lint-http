@@ -5143,7 +5143,7 @@ enabled = "true"
         #[case] ids: &[&str],
         #[case] owed_when_it_left_first: bool,
     ) {
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let exchange = |(method, status, rq, rs): Exchange, stamp, took_ms| {
             let mut tx = crate::test_helpers::make_test_transaction_with_response(status, rs);
             tx.request.method = method.into();
@@ -5154,8 +5154,8 @@ enabled = "true"
             tx
         };
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
-            exchange(x, at - chrono::Duration::seconds(1), 0),
-            exchange(earlier, at - chrono::Duration::seconds(3), 0),
+            exchange(x, at - jiff::SignedDuration::from_secs(1), 0),
+            exchange(earlier, at - jiff::SignedDuration::from_secs(3), 0),
         ]);
         for (took_ms, owed) in [
             (2000, owed_when_it_left_first),
@@ -5242,7 +5242,7 @@ enabled = "true"
         #[case] judged: Visit,
         #[case] id: &str,
     ) {
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let visit = |(client, uri, (method, status, rq, rs)): Visit, stamp, took_ms| {
             let mut tx = crate::test_helpers::make_test_transaction_with_response(status, rs);
             tx.client = crate::state::ClientIdentifier::new(
@@ -5257,8 +5257,8 @@ enabled = "true"
             tx
         };
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
-            visit(x, at - chrono::Duration::seconds(1), 0),
-            visit(earlier, at - chrono::Duration::seconds(3), 0),
+            visit(x, at - jiff::SignedDuration::from_secs(1), 0),
+            visit(earlier, at - jiff::SignedDuration::from_secs(3), 0),
         ]);
         let rule = *RULES
             .iter()

@@ -482,7 +482,7 @@ mod tests {
     /// The earlier answers for this resource, oldest first, each a status and
     /// its fields, and then a 304 carrying `sent`; the one finding's message.
     fn told_after(earlier: &[(u16, &[(&str, &str)])], sent: &[(&str, &str)]) -> String {
-        let base = chrono::Utc::now() - chrono::Duration::seconds(60);
+        let base = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60);
         let mut history: Vec<_> = earlier
             .iter()
             .enumerate()
@@ -490,7 +490,7 @@ mod tests {
                 let mut t =
                     crate::test_helpers::make_test_transaction_with_response(*status, fields);
                 t.request.method = "GET".to_string();
-                t.timestamp = base + chrono::Duration::seconds(i as i64);
+                t.timestamp = base + jiff::SignedDuration::from_secs(i as i64);
                 t
             })
             .collect();

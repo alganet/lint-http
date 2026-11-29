@@ -12,9 +12,9 @@
 //! well-formed when it was sent" wants the second one, and saying `HTTP-date`
 //! where it means `IMF-fixdate` is how a check ends up unable to fail.
 
-use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Timelike, Utc};
+use crate::time::{civil_date, civil_date_time};
 
-/// Parse an HTTP-date string into a `chrono::DateTime<Utc>`.
+/// Parse an HTTP-date string into a `jiff::Timestamp`.
 ///
 /// Accepts all three formats — IMF-fixdate, RFC 850, and asctime — which is what
 /// a recipient is required to do. Returns an `anyhow::Error` when parsing fails.
@@ -25,7 +25,7 @@ use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Timelike, Utc};
 /// only then trims, so a padded value parses and a non-ASCII one is refused
 /// before the trim can touch it. A caller adding a trim in front of this is
 /// either duplicating the second step or defeating the first.
-pub fn parse_http_date_to_datetime(s: &str) -> anyhow::Result<DateTime<Utc>> {
+pub fn parse_http_date_to_datetime(s: &str) -> anyhow::Result<jiff::Timestamp> {
     // cite(RFC 9110 § 5.6.7): "HTTP-date = IMF-fixdate / obs-date"
     // cite(RFC 9110 § 5.6.7): "A recipient that parses a timestamp value in an HTTP field MUST accept all three HTTP-date formats."
     read_http_date(s)
@@ -56,7 +56,7 @@ enum Production {
 /// The value is refused outright when it carries an octet at or above %x80,
 /// and only then trimmed, in that order: trimming first would remove an
 /// `obs-text` %xA0 read as U+00A0 and hand over a value that had become a date.
-fn read_http_date(s: &str) -> Option<(DateTime<Utc>, Production)> {
+fn read_http_date(s: &str) -> Option<(jiff::Timestamp, Production)> {
     if !s.is_ascii() {
         return None;
     }
@@ -84,7 +84,7 @@ enum Weekday {
 /// formats, and the instant it names is the one its date and time name. The
 /// recipient's reader refuses it; the sender's verdict calls it
 /// [`HttpDateDefect::DayNameConflicting`] rather than a value naming nothing.
-fn read_layout(b: &[u8]) -> Option<(DateTime<Utc>, Production, Weekday)> {
+fn read_layout(b: &[u8]) -> Option<(jiff::Timestamp, Production, Weekday)> {
     let (parts, production) = read_parts(b)?;
     let (at, weekday) = instant(Calendar::Rfc5322, parts)?;
     Some((at, production, weekday))
@@ -105,7 +105,7 @@ fn read_parts(b: &[u8]) -> Option<(Parts, Production)> {
 /// grammar spells, and nothing yet asked of what they mean together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Parts {
-    written: chrono::Weekday,
+    written: jiff::civil::Weekday,
     year: u32,
     month: u32,
     day: u32,
@@ -151,9 +151,9 @@ fn digits(b: &[u8]) -> Option<u32> {
     })
 }
 
-fn weekday(names: &[&str; 7], name: &[u8]) -> Option<chrono::Weekday> {
+fn weekday(names: &[&str; 7], name: &[u8]) -> Option<jiff::civil::Weekday> {
     let at = names.iter().position(|n| n.as_bytes() == name)?;
-    chrono::Weekday::try_from(u8::try_from(at).ok()?).ok()
+    jiff::civil::Weekday::from_monday_zero_offset(i8::try_from(at).ok()?).ok()
 }
 
 fn month(name: &[u8]) -> Option<u32> {
@@ -209,7 +209,7 @@ enum Calendar {
 /// cite(RFC 9110 § 5.6.7): "00:00:00 - 23:59:60 (leap second)"
 /// cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
 /// cite(RFC 5322 § 3.3): "the time-of-day MUST be in the range 00:00:00 through 23:59:60"
-fn instant(calendar: Calendar, parts: Parts) -> Option<(DateTime<Utc>, Weekday)> {
+fn instant(calendar: Calendar, parts: Parts) -> Option<(jiff::Timestamp, Weekday)> {
     let Parts {
         written,
         year,
@@ -222,16 +222,16 @@ fn instant(calendar: Calendar, parts: Parts) -> Option<(DateTime<Utc>, Weekday)>
         Calendar::Rfc2616 if second > 59 => return None,
         _ => {}
     }
-    let date = NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day)?;
+    let date = civil_date(year, month, day)?;
     let weekday = match date.weekday() == written {
         true => Weekday::Agrees,
         false => Weekday::Conflicts,
     };
     let at = if (hour, minute, second) == (23, 59, 60) {
-        let last = date.and_hms_opt(23, 59, 59)?.and_utc();
-        last.checked_add_signed(TimeDelta::seconds(1))?
+        let last = crate::time::from_utc(civil_date_time(date, (23, 59, 59))?)?;
+        last.checked_add(jiff::SignedDuration::from_secs(1)).ok()?
     } else {
-        date.and_hms_opt(hour, minute, second)?.and_utc()
+        crate::time::from_utc(civil_date_time(date, (hour, minute, second))?)?
     };
     Some((at, weekday))
 }
@@ -239,7 +239,7 @@ fn instant(calendar: Calendar, parts: Parts) -> Option<(DateTime<Utc>, Weekday)>
 /// `Sun, 06 Nov 1994 08:49:37 GMT`
 ///
 /// cite(RFC 9110 § 5.6.7): "IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT"
-fn read_imf_fixdate(b: &[u8], calendar: Calendar) -> Option<(DateTime<Utc>, Weekday)> {
+fn read_imf_fixdate(b: &[u8], calendar: Calendar) -> Option<(jiff::Timestamp, Weekday)> {
     instant(calendar, imf_fixdate_parts(b)?)
 }
 
@@ -312,12 +312,18 @@ fn rfc850_parts(b: &[u8]) -> Option<Parts> {
 /// 2026-09-26T10:00:00Z is exactly fifty years ahead and is 2076, and one
 /// second later it is 1976. A tuple and not an instant, because the year
 /// fifty years on may have no 29 February.
-fn windowed_year(yy: u32, rest: (u32, u32, (u32, u32, u32)), at: DateTime<Utc>) -> u32 {
+fn windowed_year(yy: u32, rest: (u32, u32, (u32, u32, u32)), at: jiff::Timestamp) -> u32 {
+    let at = crate::time::utc(at);
+    let field = |v: i16| u32::try_from(v).unwrap_or(0);
     let limit = (
-        u32::try_from(at.year()).unwrap_or(0) + 50,
-        at.month(),
-        at.day(),
-        (at.hour(), at.minute(), at.second()),
+        field(at.year()) + 50,
+        field(at.month().into()),
+        field(at.day().into()),
+        (
+            field(at.hour().into()),
+            field(at.minute().into()),
+            field(at.second().into()),
+        ),
     );
     let century = limit.0 - limit.0 % 100;
     let mut year = century + yy;
@@ -349,7 +355,7 @@ fn cookie_year(yy: u32) -> u32 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum YearRule {
     /// § 5.6.7's window, from the instant the message was received.
-    Window(DateTime<Utc>),
+    Window(jiff::Timestamp),
     /// RFC 6265 § 5.1.1's, for a cookie's `Expires`.
     Cookie,
 }
@@ -371,7 +377,7 @@ thread_local! {
 fn year_rule() -> YearRule {
     YEAR_RULE
         .with(std::cell::Cell::get)
-        .unwrap_or_else(|| YearRule::Window(Utc::now()))
+        .unwrap_or_else(|| YearRule::Window(jiff::Timestamp::now()))
 }
 
 /// Run `f` with `rule` in scope, and restore the previous one afterwards, a
@@ -388,7 +394,7 @@ fn with_year_rule<T>(rule: YearRule, f: impl FnOnce() -> T) -> T {
 }
 
 /// Run `f` reading every date as a message received at `at`.
-pub fn as_received_at<T>(at: DateTime<Utc>, f: impl FnOnce() -> T) -> T {
+pub fn as_received_at<T>(at: jiff::Timestamp, f: impl FnOnce() -> T) -> T {
     with_year_rule(YearRule::Window(at), f)
 }
 
@@ -433,7 +439,7 @@ fn asctime_parts(b: &[u8]) -> Option<Parts> {
 /// the first here would let this function's answer depend on which duplicate a
 /// sender wrote last.
 // cite(RFC 9110 § 5.6.7): "A recipient that parses a timestamp value in an HTTP field MUST accept all three HTTP-date formats."
-pub fn header_timestamp(headers: &hyper::HeaderMap, name: &str) -> Option<DateTime<Utc>> {
+pub fn header_timestamp(headers: &hyper::HeaderMap, name: &str) -> Option<jiff::Timestamp> {
     parse_http_date_to_datetime(headers.get(name)?.to_str().ok()?).ok()
 }
 
@@ -598,7 +604,7 @@ fn conflicting_day_name(s: &str) -> bool {
 /// Saturday — were called values deriving from no `HTTP-date`, in every field
 /// that carries one, and the instant each names was lost to the rules that
 /// compare a sender's own fields.
-fn day_name_repaired(s: &str) -> Option<DateTime<Utc>> {
+fn day_name_repaired(s: &str) -> Option<jiff::Timestamp> {
     match read_layout(s.as_bytes())? {
         (at, _, Weekday::Conflicts) => Some(at),
         (_, _, Weekday::Agrees) => None,
@@ -654,7 +660,7 @@ const ZERO_OFFSET_ZONE_NO_GRAMMAR_ADMITS: &str = "UTC";
 // The quote names its reference in brackets, which rustdoc reads as an
 // intra-doc link, so it stays an ordinary comment beside the doc block.
 // cite(RFC 9110 § 5.6.7): "The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3)."
-pub fn intended_timestamp(s: &str) -> Option<DateTime<Utc>> {
+pub fn intended_timestamp(s: &str) -> Option<jiff::Timestamp> {
     // The zone swap is tried as a whole second candidate rather than as a step,
     // because a value can carry both faults at once and neither one hides the
     // other: `Fri, 01 Jan 1980 00:00:00 UTC` is the wrong weekday *and* a zone
@@ -664,7 +670,7 @@ pub fn intended_timestamp(s: &str) -> Option<DateTime<Utc>> {
 }
 
 /// One candidate spelling, read every way that leaves nothing to decide.
-fn read_one_spelling(s: &str) -> Option<DateTime<Utc>> {
+fn read_one_spelling(s: &str) -> Option<jiff::Timestamp> {
     if let Ok(at) = parse_http_date_to_datetime(s) {
         return Some(at);
     }
@@ -674,9 +680,7 @@ fn read_one_spelling(s: &str) -> Option<DateTime<Utc>> {
     // The mail production, which is where § 5.6.7 says these constructs get
     // their meaning. It enforces the weekday itself, which is why the repair
     // above is a separate reading and not something this call subsumes.
-    DateTime::parse_from_rfc2822(s)
-        .ok()
-        .map(|at| at.with_timezone(&Utc))
+    jiff::fmt::rfc2822::parse(s).ok().map(|at| at.timestamp())
 }
 
 /// `s` with a trailing `UTC` written as `GMT`, or `None` when it carries none.
@@ -967,12 +971,7 @@ fn fault(calendar: Calendar, parts: Parts) -> Option<String> {
         .and_then(|at| MONTHS_LONG.get(at))?;
     let last = (28..=31)
         .rev()
-        .find(|&d| {
-            i32::try_from(year)
-                .ok()
-                .and_then(|y| NaiveDate::from_ymd_opt(y, month, d))
-                .is_some()
-        })
+        .find(|&d| civil_date(year, month, d).is_some())
         .unwrap_or(31);
     let leap = calendar == Calendar::Rfc5322;
     Some(if day == 0 || day > last {
@@ -1017,7 +1016,7 @@ pub fn check_rfc1123_date_before_1900(s: &str) -> Option<Result<(), HttpDateDefe
         return None;
     }
     match read_imf_fixdate(s.as_bytes(), Calendar::Rfc2616)? {
-        (at, _) if at.year() >= 1900 => None,
+        (at, _) if crate::time::utc(at).year() >= 1900 => None,
         (_, Weekday::Agrees) => Some(Ok(())),
         (_, Weekday::Conflicts) => Some(Err(HttpDateDefect::DayNameConflicting)),
     }
@@ -1027,8 +1026,8 @@ pub fn check_rfc1123_date_before_1900(s: &str) -> Option<Result<(), HttpDateDefe
 mod tests {
     use super::*;
 
-    fn stamp(s: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    fn stamp(s: &str) -> jiff::Timestamp {
+        s.parse::<jiff::Timestamp>().unwrap()
     }
 
     /// § 5.6.7's window, measured from the instant the message was received:
@@ -1047,7 +1046,7 @@ mod tests {
     fn a_two_digit_year_is_read_through_the_window(#[case] value: &str, #[case] year: i32) {
         as_received_at(stamp("2026-09-26T10:00:00Z"), || {
             let at = parse_http_date_to_datetime(value).expect("a date naming its own weekday");
-            assert_eq!(at.year(), year, "{value}");
+            assert_eq!(i32::from(crate::time::utc(at).year()), year, "{value}");
             assert_eq!(
                 check_imf_fixdate(value),
                 Err(HttpDateDefect::ObsoleteFormat),
@@ -1068,7 +1067,10 @@ mod tests {
                 check_imf_fixdate(epoch),
                 Err(HttpDateDefect::ObsoleteFormat)
             );
-            assert_eq!(parse_http_date_to_datetime(epoch).unwrap().year(), 1970);
+            assert_eq!(
+                crate::time::utc(parse_http_date_to_datetime(epoch).unwrap()).year(),
+                1970
+            );
         });
         as_received_at(stamp("2026-09-26T10:00:00Z"), || {
             assert_eq!(
@@ -1091,7 +1093,10 @@ mod tests {
                     check_imf_fixdate(epoch),
                     Err(HttpDateDefect::ObsoleteFormat)
                 );
-                assert_eq!(parse_http_date_to_datetime(epoch).unwrap().year(), 1970);
+                assert_eq!(
+                    crate::time::utc(parse_http_date_to_datetime(epoch).unwrap()).year(),
+                    1970
+                );
             });
             assert_eq!(
                 check_imf_fixdate(epoch),
@@ -1178,12 +1183,11 @@ mod tests {
         assert_eq!(imf_fixdate_departure("Thu, 01 Jan 1970 00:00:00 GMT"), None);
         assert_eq!(departure_note("Thu, 01 Jan 1970 00:00:00 GMT"), "");
     }
-    use chrono::Datelike;
 
     #[test]
     fn parses_valid_http_date() -> anyhow::Result<()> {
         let s = "Wed, 21 Oct 2015 07:28:00 GMT";
-        let dt = parse_http_date_to_datetime(s)?;
+        let dt = crate::time::utc(parse_http_date_to_datetime(s)?);
         assert_eq!(dt.year(), 2015);
         assert_eq!(dt.month(), 10);
         assert_eq!(dt.day(), 21);
@@ -1294,7 +1298,7 @@ mod tests {
             "{wrong}"
         );
         assert_eq!(
-            intended_timestamp(wrong).map(|at| at.to_rfc3339()),
+            intended_timestamp(wrong).map(crate::time::rfc3339),
             Some("2026-09-26T10:00:00+00:00".to_string()),
             "{wrong} names its instant"
         );
@@ -1388,7 +1392,7 @@ mod tests {
     /// names its instant with nothing left to decide.
     #[test]
     fn a_spelling_no_recipient_reads_can_still_name_its_instant() {
-        let at = |s: &str| intended_timestamp(s).map(|d| d.to_rfc3339());
+        let at = |s: &str| intended_timestamp(s).map(crate::time::rfc3339);
         let noon = Some("2026-08-30T00:27:20+00:00".to_string());
 
         // The spelling twenty of this corpus's `Expires` values are written
@@ -1502,7 +1506,7 @@ mod tests {
         assert_eq!(
             parse_http_date_to_datetime(value)
                 .ok()
-                .map(|d| d.to_rfc3339()),
+                .map(crate::time::rfc3339),
             at.map(str::to_string),
             "{value}",
         );

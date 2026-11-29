@@ -104,8 +104,8 @@ pub(super) fn dated_if_own(mut response: Response<ResponseBody>) -> Response<Res
     if response.extensions().get::<OriginAnswer>().is_none()
         && !response.headers().contains_key(hyper::header::DATE)
     {
-        let now = chrono::Utc::now()
-            .format("%a, %d %b %Y %H:%M:%S GMT")
+        let now = jiff::Timestamp::now()
+            .strftime("%a, %d %b %Y %H:%M:%S GMT")
             .to_string();
         if let Ok(value) = hyper::header::HeaderValue::from_str(&now) {
             response.headers_mut().insert(hyper::header::DATE, value);
@@ -629,7 +629,7 @@ pub(super) fn record_unparseable_request(
         return;
     };
     let event = crate::protocol_event::ProtocolEvent {
-        timestamp: chrono::Utc::now(),
+        timestamp: jiff::Timestamp::now(),
         connection_id,
         kind: crate::protocol_event::ProtocolEventKind::RequestUnparseable { reason, over_http2 },
     };

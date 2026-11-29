@@ -26,7 +26,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 anyhow = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 toml = { workspace = true }
 hyper = { workspace = true }
 bytes = { workspace = true }

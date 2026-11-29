@@ -221,12 +221,12 @@ mod tests {
         crate::http_transaction::HttpTransaction,
         crate::transaction_history::TransactionHistory,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
 
         let mut earlier = crate::test_helpers::make_test_transaction_with_response(200, whole);
         earlier.request.uri = "http://example/a".to_string();
         earlier.request.headers = crate::test_helpers::make_headers_from_pairs(request);
-        earlier.timestamp = base - chrono::Duration::seconds(1);
+        earlier.timestamp = base - jiff::SignedDuration::from_secs(1);
 
         let mut tx = crate::test_helpers::make_test_transaction_with_response(206, part);
         tx.request.uri = "http://example/a".to_string();
@@ -418,14 +418,14 @@ mod tests {
     /// A status other than 206 is not this section's subject, whatever it omits.
     #[test]
     fn only_a_206_is_read() {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut earlier = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("vary", "Accept-Encoding")],
         );
         earlier.request.uri = "http://example/a".to_string();
         earlier.request.headers = crate::test_helpers::make_headers_from_pairs(ASKED);
-        earlier.timestamp = base - chrono::Duration::seconds(1);
+        earlier.timestamp = base - jiff::SignedDuration::from_secs(1);
 
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.request.uri = "http://example/a".to_string();

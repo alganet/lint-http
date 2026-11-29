@@ -671,11 +671,11 @@ fn group(msgs: &[Msg]) -> Result<Vec<HttpTransaction>, String> {
     let mut out = Vec::new();
     let mut i = 0;
     let mut clock: i64 = 0;
-    let base = chrono::Utc::now() - chrono::Duration::days(1);
+    let base = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24);
     while i < msgs.len() {
         let mut tx = fresh_tx();
         clock += msgs[i].delay.unwrap_or(1);
-        tx.timestamp = base + chrono::Duration::seconds(clock);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(clock);
         if msgs[i].other_client {
             tx.client = second_client();
         }

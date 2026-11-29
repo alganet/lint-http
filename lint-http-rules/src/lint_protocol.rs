@@ -68,7 +68,6 @@ pub fn lint_protocol_event(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use uuid::Uuid;
 
     #[test]
@@ -76,7 +75,7 @@ mod tests {
         let cfg = Config::default();
         let store = ProtocolEventStore::new(300, 100);
         let event = ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: Uuid::new_v4(),
             kind: crate::protocol_event::ProtocolEventKind::H3GoawayReceived {
                 stream_id: None,

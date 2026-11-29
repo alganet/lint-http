@@ -325,7 +325,7 @@ mod tests {
 
         let mut prev = crate::test_helpers::make_test_transaction();
         prev.request.uri = tx.request.uri.clone();
-        prev.timestamp = tx.timestamp - chrono::Duration::seconds(1);
+        prev.timestamp = tx.timestamp - jiff::SignedDuration::from_secs(1);
 
         let history = match previously {
             Previously::Nothing => crate::transaction_history::TransactionHistory::empty(),

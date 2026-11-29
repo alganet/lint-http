@@ -172,20 +172,17 @@ mod tests {
     use super::*;
     use crate::protocol_event::MessageDirection;
     use crate::protocol_event::{ProtocolEvent, ProtocolEventHistory, ProtocolEventKind};
-    use chrono::{DateTime, Utc};
     use uuid::Uuid;
 
     fn make_config() -> crate::config::Config {
         crate::test_helpers::make_test_config_with_enabled_rules(&["http3_max_push_id"])
     }
 
-    fn base_ts() -> DateTime<Utc> {
-        chrono::DateTime::parse_from_rfc3339("2025-01-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn base_ts() -> jiff::Timestamp {
+        "2025-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
-    fn make_event_at(conn: Uuid, kind: ProtocolEventKind, ts: DateTime<Utc>) -> ProtocolEvent {
+    fn make_event_at(conn: Uuid, kind: ProtocolEventKind, ts: jiff::Timestamp) -> ProtocolEvent {
         ProtocolEvent {
             timestamp: ts,
             connection_id: conn,
@@ -373,7 +370,7 @@ mod tests {
                 push_id: 20,
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(2),
+            t + jiff::SignedDuration::from_secs(2),
         );
         let g2 = make_event_at(
             conn,
@@ -381,7 +378,7 @@ mod tests {
                 push_id: 10,
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let g3 = make_event_at(
             conn,
@@ -414,7 +411,7 @@ mod tests {
                 push_id: 5,
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let older = make_event_at(
             conn,
@@ -442,7 +439,7 @@ mod tests {
                 push_id: 20,
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let older = make_event_at(
             conn,
@@ -474,7 +471,7 @@ mod tests {
                 settings: vec![(0x06, 8192)],
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(2),
+            t + jiff::SignedDuration::from_secs(2),
         );
         let prev = make_event_at(
             conn,
@@ -482,7 +479,7 @@ mod tests {
                 push_id: 10,
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let stream = make_event_at(conn, ProtocolEventKind::H3StreamOpened { stream_id: 0 }, t);
         let history = ProtocolEventHistory::new(vec![settings, prev, stream]);
@@ -504,7 +501,7 @@ mod tests {
                 settings: vec![(0x06, 8192)],
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let stream = make_event_at(conn, ProtocolEventKind::H3StreamOpened { stream_id: 0 }, t);
         let history = ProtocolEventHistory::new(vec![settings, stream]);
@@ -652,7 +649,7 @@ mod tests {
                     push_id: 7,
                     direction: MessageDirection::Client,
                 },
-                t + chrono::Duration::seconds(10 - i),
+                t + jiff::SignedDuration::from_secs(10 - i),
             ));
         }
         let history = ProtocolEventHistory::new(history_vec);
@@ -677,18 +674,18 @@ mod tests {
                 settings: vec![(0x06, 8192)],
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(100),
+            t + jiff::SignedDuration::from_secs(100),
         )];
         for i in (1..=10).rev() {
             history_vec.push(make_event_at(
                 conn,
                 ProtocolEventKind::H3StreamOpened { stream_id: i * 4 },
-                t + chrono::Duration::seconds(50 + i as i64),
+                t + jiff::SignedDuration::from_secs(50 + i as i64),
             ));
             history_vec.push(make_event_at(
                 conn,
                 ProtocolEventKind::H3StreamClosed { stream_id: i * 4 },
-                t + chrono::Duration::seconds(50 + i as i64 - 1),
+                t + jiff::SignedDuration::from_secs(50 + i as i64 - 1),
             ));
         }
         history_vec.push(make_event_at(

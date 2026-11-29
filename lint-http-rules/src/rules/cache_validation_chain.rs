@@ -347,7 +347,7 @@ mod tests {
     /// The earlier exchanges, oldest first, and then a conditional `GET`
     /// carrying `request`; the findings on it.
     fn after(earlier: &[Earlier<'_>], request: &[(&str, &str)]) -> Vec<Violation> {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let n = earlier.len() as i64;
         let mut history: Vec<_> = earlier
             .iter()
@@ -356,7 +356,7 @@ mod tests {
                 let mut t = make_prev(*status, rs);
                 t.request.method = method.to_string();
                 t.request.headers = crate::test_helpers::make_headers_from_pairs(rq);
-                t.timestamp = base - chrono::Duration::seconds(n - i as i64);
+                t.timestamp = base - jiff::SignedDuration::from_secs(n - i as i64);
                 t
             })
             .collect();

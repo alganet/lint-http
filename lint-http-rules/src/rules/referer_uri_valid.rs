@@ -675,7 +675,7 @@ mod tests {
         #[case] in_flight_s: u64,
         #[case] reported: bool,
     ) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let history = match location {
             Some(location) => {
                 let mut redirect = crate::test_helpers::make_test_transaction_with_response(
@@ -683,7 +683,7 @@ mod tests {
                     &[("location", location)],
                 );
                 redirect.request.uri = "https://a.example/start".into();
-                redirect.timestamp = ts - chrono::Duration::seconds(2);
+                redirect.timestamp = ts - jiff::SignedDuration::from_secs(2);
                 redirect.timing.duration_ms = 4000;
                 crate::transaction_history::TransactionHistory::from_transactions(vec![redirect])
             }

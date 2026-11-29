@@ -161,15 +161,15 @@ pub fn make_test_transaction() -> crate::http_transaction::HttpTransaction {
 /// milliseconds on the wire reached back past its predecessor's stamp was one
 /// that left while that answer was still arriving. Ten milliseconds is past a
 /// request's whole duration and the millisecond a departure is read to.
-fn next_stamp() -> chrono::DateTime<chrono::Utc> {
+fn next_stamp() -> jiff::Timestamp {
     thread_local! {
-        static LAST: std::cell::Cell<Option<chrono::DateTime<chrono::Utc>>> =
+        static LAST: std::cell::Cell<Option<jiff::Timestamp>> =
             const { std::cell::Cell::new(None) };
     }
     LAST.with(|last| {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         let stamp = last.get().map_or(now, |prev| {
-            now.max(prev + chrono::Duration::milliseconds(10))
+            now.max(prev + jiff::SignedDuration::from_millis(10))
         });
         last.set(Some(stamp));
         stamp

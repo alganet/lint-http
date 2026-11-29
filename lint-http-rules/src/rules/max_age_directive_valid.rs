@@ -288,11 +288,10 @@ static REGISTRATION: &dyn crate::rules::Rule = &MaxAgeDirectiveValid;
 mod tests {
     use super::*;
     use crate::test_helpers::make_test_transaction_with_response;
-    use chrono::Utc;
 
     fn make_prev_with_headers(
         headers: &[(&str, &str)],
-        ts: chrono::DateTime<chrono::Utc>,
+        ts: jiff::Timestamp,
     ) -> crate::http_transaction::HttpTransaction {
         let mut prev = make_test_transaction_with_response(200, headers);
         prev.request.method = "GET".to_string();
@@ -319,7 +318,7 @@ mod tests {
         #[case] request: &[(&str, &str)],
         #[case] expect_finding: bool,
     ) {
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=60"), ("etag", "\"a\"")], base);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
@@ -328,7 +327,7 @@ mod tests {
         let mut headers = vec![("if-none-match", "\"a\"")];
         headers.extend_from_slice(request);
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&headers);
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &MaxAgeDirectiveValid,
@@ -345,7 +344,7 @@ mod tests {
     #[test]
     fn the_finding_is_about_the_client_that_revalidated_early() {
         let rule = MaxAgeDirectiveValid;
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut prev = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("cache-control", "max-age=600"), ("etag", "\"v1\"")],
@@ -353,7 +352,7 @@ mod tests {
         prev.request.method = "GET".to_string();
         prev.timestamp = base;
         let mut tx = crate::test_helpers::make_test_transaction();
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
         tx.request.method = "GET".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
@@ -385,14 +384,14 @@ mod tests {
         #[case] expect_finding: bool,
     ) {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let mut prev = make_prev_with_headers(&[("cache-control", "max-age=600")], base);
         prev.request.method = stored.to_string();
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
         tx.request.method = presented.to_string();
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
@@ -428,7 +427,7 @@ mod tests {
             v
         }
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let mut prev = make_prev_with_headers(
             &[
                 ("cache-control", "max-age=600"),
@@ -441,7 +440,7 @@ mod tests {
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
         tx.request.method = "GET".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&asked(presented, true));
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -461,18 +460,18 @@ mod tests {
     #[test]
     fn a_refused_response_is_stepped_over_and_the_entry_behind_it_is_found() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let older = make_prev_with_headers(&[("cache-control", "max-age=600")], base);
         let mut newer = make_prev_with_headers(
             &[("cache-control", "max-age=600")],
-            base + chrono::Duration::seconds(1),
+            base + jiff::SignedDuration::from_secs(1),
         );
         newer.request.method = "OPTIONS".to_string();
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
         tx.request.method = "GET".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
         // newest first, as the history contract requires.
@@ -491,13 +490,13 @@ mod tests {
     #[test]
     fn fresh_unconditional_no_violation() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev = make_prev_with_headers(&[("cache-control", "max-age=60")], base);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(30);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(30);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -515,7 +514,7 @@ mod tests {
     #[test]
     fn a_conditional_at_the_exact_boundary_is_not_early() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=10"), ("etag", "\"a\"")], base);
@@ -526,7 +525,7 @@ mod tests {
         tx2.request.uri = "/resource".to_string();
         tx2.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx2.timestamp = base + chrono::Duration::seconds(10);
+        tx2.timestamp = base + jiff::SignedDuration::from_secs(10);
         // Sent at the boundary: the age is judged when the request left.
         tx2.timing.duration_ms = 0;
         let history2 =
@@ -556,7 +555,7 @@ mod tests {
         #[case] duration_ms: u64,
         #[case] reported: bool,
     ) {
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=10"), ("etag", "\"a\"")], base);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
@@ -564,7 +563,7 @@ mod tests {
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(20);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(20);
         tx.timing.duration_ms = duration_ms;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let found = crate::test_helpers::run_rule(
@@ -593,20 +592,20 @@ mod tests {
         #[case] status: u16,
         #[case] reported: bool,
     ) {
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=60"), ("etag", "\"a\"")], base);
         let mut write = crate::test_helpers::make_test_transaction_with_response(status, &[]);
         write.client = crate::test_helpers::make_test_client();
         write.request.method = method.to_string();
         write.request.uri = "/resource".to_string();
-        write.timestamp = base + chrono::Duration::seconds(5);
+        write.timestamp = base + jiff::SignedDuration::from_secs(5);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(304, &[]);
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
 
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![write, prev]);
@@ -626,7 +625,7 @@ mod tests {
     #[test]
     fn fresh_conditional_reports_violation() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=60"), ("etag", "\"a\"")], base);
@@ -635,7 +634,7 @@ mod tests {
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -652,7 +651,7 @@ mod tests {
     #[test]
     fn stale_conditional_is_ok() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=1"), ("etag", "\"a\"")], base);
@@ -661,7 +660,7 @@ mod tests {
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(5);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(5);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -681,14 +680,14 @@ mod tests {
     #[test]
     fn a_stale_refetch_belongs_to_the_validator_rule() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev =
             make_prev_with_headers(&[("cache-control", "max-age=1"), ("etag", "\"a\"")], base);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(5);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(5);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -703,13 +702,13 @@ mod tests {
     #[test]
     fn stale_unconditional_no_violation_without_validator() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev = make_prev_with_headers(&[("cache-control", "max-age=1")], base);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(5);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(5);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -724,13 +723,13 @@ mod tests {
     #[test]
     fn no_max_age_skips() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         let prev = make_prev_with_headers(&[("cache-control", "no-store")], base);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -745,14 +744,14 @@ mod tests {
     #[test]
     fn max_age_ignored_when_no_cache_or_no_store() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         // previous response had max-age but also no-cache, should be ignored
         let prev = make_prev_with_headers(&[("cache-control", "max-age=60, no-cache")], base);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -776,9 +775,9 @@ mod tests {
     #[case(0, true)]
     #[case(120, false)]
     fn the_apparent_age_counts(#[case] date_age: i64, #[case] reported: bool) {
-        let base = Utc::now();
-        let date = (base - chrono::Duration::seconds(date_age))
-            .format("%a, %d %b %Y %H:%M:%S GMT")
+        let base = jiff::Timestamp::now();
+        let date = (base - jiff::SignedDuration::from_secs(date_age))
+            .strftime("%a, %d %b %Y %H:%M:%S GMT")
             .to_string();
         let prev = make_prev_with_headers(
             &[("cache-control", "max-age=100"), ("date", date.as_str())],
@@ -789,7 +788,7 @@ mod tests {
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(30);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(30);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &MaxAgeDirectiveValid,
@@ -811,7 +810,7 @@ mod tests {
     #[case(4_000, false)]
     #[case(10_000, false)]
     fn the_response_delay_ages_the_stated_age(#[case] delay_ms: u64, #[case] reported: bool) {
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let mut prev =
             make_prev_with_headers(&[("cache-control", "max-age=60"), ("age", "55")], base);
         prev.timing.duration_ms = delay_ms;
@@ -820,7 +819,7 @@ mod tests {
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(1);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(1);
         tx.timing.duration_ms = 0;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -845,7 +844,7 @@ mod tests {
         #[case] stored_cc: &str,
         #[case] reported: bool,
     ) {
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let prev = make_prev_with_headers(&[("cache-control", stored_cc)], base);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = crate::test_helpers::make_test_client();
@@ -853,7 +852,7 @@ mod tests {
         let mut headers = vec![("if-none-match", "\"a\"")];
         headers.extend_from_slice(request);
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&headers);
-        tx.timestamp = base + chrono::Duration::seconds(30);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(30);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &MaxAgeDirectiveValid,
@@ -867,7 +866,7 @@ mod tests {
     #[test]
     fn age_header_affects_freshness() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         // age header 10 + elapsed 30 = 40 < max-age 100
         let prev = make_prev_with_headers(&[("cache-control", "max-age=100"), ("age", "10")], base);
@@ -876,7 +875,7 @@ mod tests {
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(30);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(30);
 
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
@@ -895,7 +894,7 @@ mod tests {
     #[test]
     fn the_age_header_closes_the_window() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         // age header 15 + elapsed 0 = 15 > max-age 10
         let prev = make_prev_with_headers(
@@ -924,7 +923,7 @@ mod tests {
     #[test]
     fn max_age_zero_behaviour() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         // zero max-age means freshness lifetime is immediate
         let prev =
@@ -972,7 +971,7 @@ mod tests {
     #[test]
     fn negative_elapsed_is_clamped() {
         let rule = MaxAgeDirectiveValid;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
 
         // The request left while that answer was still arriving: recorded
         // after it, it departed ten seconds before its stamp, so the time
@@ -983,7 +982,7 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base + chrono::Duration::seconds(1);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(1);
         tx.timing.duration_ms = 11_000;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         // age computed from elapsed clamped to 0 yields fresh state; no violation expected
@@ -1064,7 +1063,7 @@ mod tests {
         #[case] between: &[(&str, &str)],
         #[case] expect_finding: bool,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut first = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("cache-control", "max-age=60"), ("etag", "\"a\"")],
@@ -1073,12 +1072,12 @@ mod tests {
         first.timestamp = base;
         let mut newer = crate::test_helpers::make_test_transaction_with_response(status, between);
         newer.request.method = method.to_string();
-        newer.timestamp = base + chrono::Duration::seconds(1);
+        newer.timestamp = base + jiff::SignedDuration::from_secs(1);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(304, &[]);
         tx.request.method = "GET".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
-        tx.timestamp = base + chrono::Duration::seconds(10);
+        tx.timestamp = base + jiff::SignedDuration::from_secs(10);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![newer, first]);
         let found: Vec<String> = crate::test_helpers::run_rule_all(

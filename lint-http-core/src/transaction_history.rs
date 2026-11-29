@@ -122,7 +122,7 @@ impl TransactionHistory {
     /// claim about what the request ignored, or should have carried, is a
     /// claim about this. An exchange completing at the very instant counts as
     /// complete.
-    pub fn complete_by(&self, at: chrono::DateTime<chrono::Utc>) -> Self {
+    pub fn complete_by(&self, at: jiff::Timestamp) -> Self {
         Self {
             entries: self
                 .entries
@@ -154,7 +154,7 @@ impl TransactionHistory {
     /// names an instant after it. Read as that instant, an answer whose
     /// request left in the same millisecond as the one asking was left out,
     /// and the value it may have handed was called one nobody had.
-    pub fn departed_by(&self, at: chrono::DateTime<chrono::Utc>) -> Self {
+    pub fn departed_by(&self, at: jiff::Timestamp) -> Self {
         Self {
             entries: self
                 .entries
@@ -265,7 +265,7 @@ mod tests {
         let tx2 = crate::test_helpers::make_test_transaction();
         // ensure tx1 is treated as the most recent entry by giving it a later
         // timestamp than tx2.  This avoids debug assertions in debug builds.
-        tx1.timestamp = tx2.timestamp + chrono::Duration::seconds(1);
+        tx1.timestamp = tx2.timestamp + jiff::SignedDuration::from_secs(1);
 
         let h = TransactionHistory::from_transactions(vec![tx1.clone(), tx2]);
 
@@ -287,10 +287,10 @@ mod tests {
     /// completing at it is kept, and the order of the rest is unchanged.
     #[test]
     fn complete_by_keeps_what_had_completed() {
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let stamped = |offset_ms: i64| {
             let mut tx = crate::test_helpers::make_test_transaction();
-            tx.timestamp = at + chrono::Duration::milliseconds(offset_ms);
+            tx.timestamp = at + jiff::SignedDuration::from_millis(offset_ms);
             tx
         };
         let (after, exactly, before, earliest) = (stamped(1), stamped(0), stamped(-1), stamped(-2));
@@ -310,13 +310,13 @@ mod tests {
     /// before it is kept, and the order is unchanged.
     #[test]
     fn departed_by_keeps_what_had_left() {
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let left = |offset_ms: i64, duration_ms: u64| {
             let mut tx = crate::test_helpers::make_test_transaction();
             tx.timing.duration_ms = duration_ms;
             tx.timestamp = at
-                + chrono::Duration::milliseconds(offset_ms)
-                + chrono::Duration::milliseconds(duration_ms as i64);
+                + jiff::SignedDuration::from_millis(offset_ms)
+                + jiff::SignedDuration::from_millis(duration_ms as i64);
             tx
         };
         let (after, exactly, streaming, earliest) =
@@ -324,7 +324,7 @@ mod tests {
         // Its record names an instant half a millisecond after `at`, inside
         // a millisecond that began before it.
         let mut same_millisecond = left(0, 0);
-        same_millisecond.timestamp += chrono::Duration::microseconds(500);
+        same_millisecond.timestamp += jiff::SignedDuration::from_micros(500);
         let h = TransactionHistory::from_transactions(vec![
             streaming.clone(),
             after,
@@ -346,13 +346,13 @@ mod tests {
     /// holds it in flight too, and no other reading sees one.
     #[test]
     fn handed_to_adds_what_is_still_in_flight() {
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let left = |offset_ms: i64, duration_ms: u64| {
             let mut tx = crate::test_helpers::make_test_transaction();
             tx.timing.duration_ms = duration_ms;
             tx.timestamp = at
-                + chrono::Duration::milliseconds(offset_ms)
-                + chrono::Duration::milliseconds(duration_ms as i64);
+                + jiff::SignedDuration::from_millis(offset_ms)
+                + jiff::SignedDuration::from_millis(duration_ms as i64);
             tx
         };
         let request = left(0, 5);
@@ -373,7 +373,7 @@ mod tests {
             .collect();
         assert_eq!(departed, vec![recorded.id]);
         assert!(h
-            .complete_by(at + chrono::Duration::seconds(1))
+            .complete_by(at + jiff::SignedDuration::from_secs(1))
             .iter()
             .all(|tx| tx.id == recorded.id));
     }

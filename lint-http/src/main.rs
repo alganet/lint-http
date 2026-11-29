@@ -1171,7 +1171,7 @@ fn lint_records(
     // have, until its own record is reached. The departures are visited in
     // order, each record once.
     let mut records: Vec<Option<capture::CaptureRecord>> = records.into_iter().map(Some).collect();
-    let mut departures: Vec<(chrono::DateTime<chrono::Utc>, usize)> = records
+    let mut departures: Vec<(jiff::Timestamp, usize)> = records
         .iter()
         .enumerate()
         .filter_map(|(i, r)| match r {
@@ -4362,7 +4362,7 @@ enabled = false
                 .to_str(),
         )
         .await?;
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let record = |path: &str, set: &[(&str, &str)], sent: Option<&str>, at: i64, took: u64| {
             let mut tx = make_test_transaction_with_response(200, set);
             tx.request.uri = format!("https://example.com{path}");
@@ -4372,7 +4372,7 @@ enabled = false
                     hyper::header::HeaderValue::from_str(cookie).unwrap(),
                 );
             }
-            tx.timestamp = ts + chrono::Duration::seconds(at);
+            tx.timestamp = ts + jiff::SignedDuration::from_secs(at);
             tx.timing.duration_ms = took * 1000;
             capture::CaptureRecord::HttpTransaction(Box::new(tx))
         };
@@ -4490,7 +4490,7 @@ enabled = false
         let record = || {
             capture::CaptureRecord::ProtocolEvent(Box::new(ProtocolEventRecord::new(
                 ProtocolEvent {
-                    timestamp: chrono::Utc::now(),
+                    timestamp: jiff::Timestamp::now(),
                     connection_id: Uuid::new_v4(),
                     kind: ProtocolEventKind::H3SettingsReceived {
                         settings: vec![(0x02, 1)],
@@ -4593,7 +4593,7 @@ enabled = false
         let settings = |connection_id: Uuid| {
             capture::CaptureRecord::ProtocolEvent(Box::new(ProtocolEventRecord::new(
                 ProtocolEvent {
-                    timestamp: chrono::Utc::now(),
+                    timestamp: jiff::Timestamp::now(),
                     connection_id,
                     kind: ProtocolEventKind::H3SettingsReceived {
                         // Nothing reserved and nothing repeated: the only thing
@@ -5894,7 +5894,7 @@ enabled = false
             capture::CaptureRecord::ProtocolEvent(Box::new(
                 lint_http::protocol_event::ProtocolEventRecord {
                     event: lint_http::protocol_event::ProtocolEvent {
-                        timestamp: chrono::Utc::now(),
+                        timestamp: jiff::Timestamp::now(),
                         connection_id: uuid::Uuid::new_v4(),
                         kind: lint_http::protocol_event::ProtocolEventKind::TlsHandshakeRefused {
                             reason: reason.to_string(),

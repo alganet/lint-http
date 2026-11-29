@@ -53,7 +53,7 @@ mod tests {
         tx1.request.uri = "http://example.com/a".to_string();
         tx1.connection_id = Some(conn_id);
         tx1.sequence_number = Some(0);
-        tx1.timestamp = chrono::Utc::now();
+        tx1.timestamp = jiff::Timestamp::now();
         store.record_transaction(&tx1);
 
         let mut tx2 =
@@ -62,7 +62,7 @@ mod tests {
         tx2.request.uri = "http://example.com/b".to_string();
         tx2.connection_id = Some(conn_id);
         tx2.sequence_number = Some(1);
-        tx2.timestamp = chrono::Utc::now() + chrono::Duration::seconds(1);
+        tx2.timestamp = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(1);
         store.record_transaction(&tx2);
 
         let history = by_connection(&store, conn_id);

@@ -205,7 +205,7 @@ mod tests {
 
     /// A sequence of `GET`s for one resource, oldest first; the last is judged.
     fn judge(exchanges: &[Exchange<'_>]) -> Vec<Violation> {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let n = exchanges.len() as i64;
         let mut txs: Vec<_> = exchanges
             .iter()
@@ -215,7 +215,7 @@ mod tests {
                     crate::test_helpers::make_test_transaction_with_response(*status, response);
                 t.request.uri = "http://example/a".to_string();
                 t.request.headers = crate::test_helpers::make_headers_from_pairs(request);
-                t.timestamp = base - chrono::Duration::seconds(n - i as i64);
+                t.timestamp = base - jiff::SignedDuration::from_secs(n - i as i64);
                 t
             })
             .collect();
@@ -247,10 +247,10 @@ mod tests {
         #[case] theirs: bool,
         #[case] reported: bool,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let at = |t: &mut crate::http_transaction::HttpTransaction, ago: i64| {
             t.request.uri = "http://example/a".to_string();
-            t.timestamp = base - chrono::Duration::seconds(ago);
+            t.timestamp = base - jiff::SignedDuration::from_secs(ago);
         };
         let mut negotiated = crate::test_helpers::make_test_transaction_with_response(
             200,

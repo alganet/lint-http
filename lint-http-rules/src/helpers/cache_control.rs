@@ -111,7 +111,7 @@ pub const DELTA_SECONDS_CAP: i64 = 2_147_483_648;
 ///
 /// **This is the reading every caller's arithmetic relies on.** The value used
 /// to be the numeral as written, up to an `i64`. Thirteen digits of seconds
-/// reach past the last instant a `DateTime` holds, so `Date + max-age` panicked
+/// reach past the last instant a timestamp holds, so `Date + max-age` panicked
 /// on `max-age=9999999999999` beside an `Expires`. That took the whole run down
 /// on one response the grammar admits. Twenty digits failed `str::parse`, so
 /// the lifetime read as absent, where every cache reads it as at least 68
@@ -501,9 +501,9 @@ pub fn lifetime_for_any_sender(
 // cite(RFC 9111 § 4.2.3): "current_age = corrected_initial_age + resident_time;"
 pub fn estimated_age(
     headers: &HeaderMap,
-    request_time: chrono::DateTime<chrono::Utc>,
-    response_time: chrono::DateTime<chrono::Utc>,
-    now: chrono::DateTime<chrono::Utc>,
+    request_time: jiff::Timestamp,
+    response_time: jiff::Timestamp,
+    now: jiff::Timestamp,
 ) -> i64 {
     let response_delay = elapsed_ms(request_time, response_time);
     let corrected_age_value = stated_age(headers)
@@ -517,15 +517,17 @@ pub fn estimated_age(
 }
 
 /// The milliseconds from `from` to `to`, floored at zero.
-fn elapsed_ms(from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>) -> i64 {
-    to.signed_duration_since(from).num_milliseconds().max(0)
+fn elapsed_ms(from: jiff::Timestamp, to: jiff::Timestamp) -> i64 {
+    i64::try_from(to.duration_since(from).as_millis())
+        .unwrap_or(i64::MAX)
+        .max(0)
 }
 
 /// § 4.2.3's `apparent_age`, in milliseconds: how long before the moment it
 /// arrived the response's own `Date` says it was generated, floored at zero. A
 /// `Date` that does not parse states no instant and gives zero.
 // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
-fn apparent_age_ms(headers: &HeaderMap, response_time: chrono::DateTime<chrono::Utc>) -> i64 {
+fn apparent_age_ms(headers: &HeaderMap, response_time: jiff::Timestamp) -> i64 {
     crate::helpers::headers::get_header_str(headers, "date")
         .and_then(|s| crate::http_date::parse_http_date_to_datetime(s.trim()).ok())
         .map_or(0, |date_value| elapsed_ms(date_value, response_time))
@@ -560,10 +562,7 @@ pub fn stated_age(headers: &HeaderMap) -> i64 {
 /// header if no max-age is available.  A missing or invalid value is treated as
 /// zero, representing an immediately stale entry.  Callers may use this to
 /// drive caching-related stateful rules without duplicating parsing logic.
-pub fn compute_freshness_lifetime(
-    headers: &HeaderMap,
-    resp_timestamp: chrono::DateTime<chrono::Utc>,
-) -> i64 {
+pub fn compute_freshness_lifetime(headers: &HeaderMap, resp_timestamp: jiff::Timestamp) -> i64 {
     // A section forbidding storage or unvalidated reuse is immediately stale
     // whatever max-age or Expires says alongside it. The question is asked of
     // the whole section, so splitting the directives across field lines cannot
@@ -578,7 +577,7 @@ pub fn compute_freshness_lifetime(
 /// it: whether a `no-store` or a `no-cache` beside them withdraws it is the
 /// caller's question, and [`fresh_when_observed`] answers it differently from
 /// [`compute_freshness_lifetime`].
-fn stated_lifetime(headers: &HeaderMap, resp_timestamp: chrono::DateTime<chrono::Utc>) -> i64 {
+fn stated_lifetime(headers: &HeaderMap, resp_timestamp: jiff::Timestamp) -> i64 {
     // The order is the sentence's order, and it is "use the first match". s-maxage is
     // the arm above these two and is deliberately absent: it applies only to a shared
     // cache, and this helper is not told whether it is one.
@@ -598,7 +597,7 @@ fn stated_lifetime(headers: &HeaderMap, resp_timestamp: chrono::DateTime<chrono:
                     .and_then(|d| d.to_str().ok())
                     .and_then(|d| crate::http_date::parse_http_date_to_datetime(d.trim()).ok())
                     .unwrap_or(resp_timestamp);
-                let diff = dt.signed_duration_since(basis).num_seconds();
+                let diff = dt.duration_since(basis).as_secs();
                 if diff > 0 {
                     return diff;
                 }
@@ -648,8 +647,8 @@ fn stated_lifetime(headers: &HeaderMap, resp_timestamp: chrono::DateTime<chrono:
 // cite(RFC 9111 § 4.2.4): "A cache MUST NOT generate a stale response unless it is disconnected or doing so is explicitly permitted by the client or origin server"
 pub fn fresh_when_observed(
     headers: &HeaderMap,
-    request_time: chrono::DateTime<chrono::Utc>,
-    response_time: chrono::DateTime<chrono::Utc>,
+    request_time: jiff::Timestamp,
+    response_time: jiff::Timestamp,
 ) -> bool {
     let reusable = !no_store_binds_every_cache(headers) && !has_unqualified(headers, "no-cache");
     let general = if reusable {
@@ -1045,7 +1044,7 @@ mod tests {
     fn compute_freshness_lifetime_helper_works() {
         use super::compute_freshness_lifetime;
 
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         let mut hm = HeaderMap::new();
 
         // no freshness info -> zero
@@ -1058,8 +1057,8 @@ mod tests {
 
         // expires fallback
         hm.clear();
-        let later = (now + chrono::Duration::seconds(20))
-            .format("%a, %d %b %Y %H:%M:%S GMT")
+        let later = (now + jiff::SignedDuration::from_secs(20))
+            .strftime("%a, %d %b %Y %H:%M:%S GMT")
             .to_string();
         hm.append("expires", later.parse().unwrap());
         let val = compute_freshness_lifetime(&hm, now);
@@ -1067,8 +1066,8 @@ mod tests {
 
         // expires in past -> zero
         hm.clear();
-        let past = (now - chrono::Duration::seconds(5))
-            .format("%a, %d %b %Y %H:%M:%S GMT")
+        let past = (now - jiff::SignedDuration::from_secs(5))
+            .strftime("%a, %d %b %Y %H:%M:%S GMT")
             .to_string();
         hm.append("expires", past.parse().unwrap());
         assert_eq!(compute_freshness_lifetime(&hm, now), 0);
@@ -1095,13 +1094,12 @@ mod tests {
         // ours: Expires - Date is 20s, Expires - now is -40s. Reading it from `now`
         // would call a fresh response stale.
         hm.clear();
-        let origin_now = now - chrono::Duration::seconds(60);
-        let fmt =
-            |d: chrono::DateTime<chrono::Utc>| d.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let origin_now = now - jiff::SignedDuration::from_secs(60);
+        let fmt = |d: jiff::Timestamp| d.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         hm.append("date", fmt(origin_now).parse().unwrap());
         hm.append(
             "expires",
-            fmt(origin_now + chrono::Duration::seconds(20))
+            fmt(origin_now + jiff::SignedDuration::from_secs(20))
                 .parse()
                 .unwrap(),
         );
@@ -1117,7 +1115,9 @@ mod tests {
         hm.clear();
         hm.append(
             "expires",
-            fmt(now + chrono::Duration::seconds(20)).parse().unwrap(),
+            fmt(now + jiff::SignedDuration::from_secs(20))
+                .parse()
+                .unwrap(),
         );
         let val = compute_freshness_lifetime(&hm, now);
         assert!(
@@ -1217,8 +1217,8 @@ mod tests {
         #[case] delay_seconds: i64,
         #[case] expected: bool,
     ) {
-        let observed_at = chrono::Utc::now();
-        let departed = observed_at - chrono::Duration::seconds(delay_seconds);
+        let observed_at = jiff::Timestamp::now();
+        let departed = observed_at - jiff::SignedDuration::from_secs(delay_seconds);
         let mut hm = HeaderMap::new();
         for (name, value) in pairs {
             hm.append(
@@ -1227,10 +1227,10 @@ mod tests {
             );
         }
         if let Some(seconds) = date_seconds_ago {
-            let date = observed_at - chrono::Duration::seconds(seconds);
+            let date = observed_at - jiff::SignedDuration::from_secs(seconds);
             hm.append(
                 "date",
-                date.format("%a, %d %b %Y %H:%M:%S GMT")
+                date.strftime("%a, %d %b %Y %H:%M:%S GMT")
                     .to_string()
                     .parse()
                     .unwrap(),
@@ -1243,20 +1243,23 @@ mod tests {
     /// age the same `Date` gives.
     #[test]
     fn an_expires_lifetime_counts_against_the_apparent_age() {
-        let observed_at = chrono::Utc::now();
-        let fmt =
-            |d: chrono::DateTime<chrono::Utc>| d.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        let observed_at = jiff::Timestamp::now();
+        let fmt = |d: jiff::Timestamp| d.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
         let mut hm = HeaderMap::new();
-        let date = observed_at - chrono::Duration::seconds(31);
+        let date = observed_at - jiff::SignedDuration::from_secs(31);
         hm.append("date", fmt(date).parse().unwrap());
         hm.append(
             "expires",
-            fmt(date + chrono::Duration::seconds(600)).parse().unwrap(),
+            fmt(date + jiff::SignedDuration::from_secs(600))
+                .parse()
+                .unwrap(),
         );
         assert!(fresh_when_observed(&hm, observed_at, observed_at));
         hm.insert(
             "expires",
-            fmt(date + chrono::Duration::seconds(30)).parse().unwrap(),
+            fmt(date + jiff::SignedDuration::from_secs(30))
+                .parse()
+                .unwrap(),
         );
         assert!(!fresh_when_observed(&hm, observed_at, observed_at));
     }

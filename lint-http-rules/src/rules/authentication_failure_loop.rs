@@ -279,7 +279,7 @@ mod tests {
         // the order the test happened to construct them in.
         let mut prior = prior;
         for (i, t) in prior.iter_mut().enumerate() {
-            t.timestamp = chrono::Utc::now() - chrono::Duration::seconds(i as i64 + 1);
+            t.timestamp = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(i as i64 + 1);
         }
         let history = crate::transaction_history::TransactionHistory::from_transactions(prior);
         crate::test_helpers::run_rule(
@@ -377,14 +377,14 @@ mod tests {
     }
 
     fn a_run_of(credentials: [&str; 4], duration_ms: u64, spacing_ms: i64) -> Option<Violation> {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         // Oldest first in `credentials`; the history is newest first.
         let mut all: Vec<_> = credentials
             .iter()
             .enumerate()
             .map(|(i, c)| {
                 let mut t = exchange(401, Some(c), Some("Bearer realm=\"api\""));
-                t.timestamp = base + chrono::Duration::milliseconds(spacing_ms * i as i64);
+                t.timestamp = base + jiff::SignedDuration::from_millis(spacing_ms * i as i64);
                 t.timing.duration_ms = duration_ms;
                 t
             })

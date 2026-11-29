@@ -317,7 +317,7 @@ fn pragma_outlives_its_deprecation(
         // received the message, which a reader of the message does not have;
         // the response still has an explicit lifetime, so no heuristic.
         let date = crate::http_date::header_timestamp(headers, "date")?;
-        let span = (expires - date).num_seconds();
+        let span = expires.duration_since(date).as_secs();
         return (span > 0).then_some(Reuse::Expires(span));
     }
     let expires_zero = crate::helpers::headers::field_lines_as_written(headers, "expires")

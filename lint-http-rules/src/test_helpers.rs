@@ -55,7 +55,9 @@ pub fn recorded_after(
     history: &crate::transaction_history::TransactionHistory,
 ) -> crate::http_transaction::HttpTransaction {
     if let Some(newest) = history.iter().map(|past| past.timestamp).max() {
-        tx.timestamp = tx.timestamp.max(newest + chrono::Duration::seconds(1));
+        tx.timestamp = tx
+            .timestamp
+            .max(newest + jiff::SignedDuration::from_secs(1));
     }
     tx
 }

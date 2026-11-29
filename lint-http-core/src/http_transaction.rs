@@ -6,7 +6,6 @@
 
 use crate::lint::Violation;
 use crate::state::ClientIdentifier;
-use chrono::{DateTime, Utc};
 use hyper::HeaderMap;
 use serde::{Deserialize, Serialize};
 
@@ -145,7 +144,8 @@ pub struct HttpTransaction {
     /// answers did; the request left `timing.duration_ms` earlier, which
     /// [`HttpTransaction::departed`] reads. A judgement about what the client
     /// knew or chose when it sent the request asks that instant.
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::time::stamp")]
+    pub timestamp: jiff::Timestamp,
 
     pub client: ClientIdentifier,
 
@@ -281,7 +281,7 @@ impl HttpTransaction {
     pub fn new(client: ClientIdentifier, method: String, uri: String) -> Self {
         Self {
             id: Uuid::new_v4(),
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             client,
             request: RequestInfo {
                 method,
@@ -341,11 +341,12 @@ impl HttpTransaction {
     /// request was on the wire, which two overlapping requests are -- and a
     /// browser overlaps its requests on every page. A duration too large to
     /// subtract leaves the earliest instant there is, before every answer.
-    pub fn departed(&self) -> DateTime<Utc> {
+    pub fn departed(&self) -> jiff::Timestamp {
         let duration = i64::try_from(self.timing.duration_ms).unwrap_or(i64::MAX);
         self.timestamp
-            .checked_sub_signed(chrono::Duration::milliseconds(duration))
-            .unwrap_or(DateTime::<Utc>::MIN_UTC)
+            .checked_sub(jiff::SignedDuration::from_millis(duration))
+            .ok()
+            .unwrap_or(jiff::Timestamp::MIN)
     }
 
     /// The earliest instant this request may have left.
@@ -358,10 +359,11 @@ impl HttpTransaction {
     /// had certainly happened asks this, or an answer stamped inside that
     /// millisecond is read as one the client had, though the request may have
     /// left before it completed.
-    pub fn departed_earliest(&self) -> DateTime<Utc> {
+    pub fn departed_earliest(&self) -> jiff::Timestamp {
         self.departed()
-            .checked_sub_signed(chrono::Duration::milliseconds(1))
-            .unwrap_or(DateTime::<Utc>::MIN_UTC)
+            .checked_sub(jiff::SignedDuration::from_millis(1))
+            .ok()
+            .unwrap_or(jiff::Timestamp::MIN)
     }
 
     /// Whether this exchange's answer had certainly ended before `request`
@@ -395,7 +397,7 @@ mod tests {
         tx.timing.duration_ms = duration_ms;
         assert_eq!(
             tx.departed(),
-            tx.timestamp - chrono::Duration::milliseconds(earlier_ms)
+            tx.timestamp - jiff::SignedDuration::from_millis(earlier_ms)
         );
     }
 
@@ -410,17 +412,17 @@ mod tests {
         tx.timing.duration_ms = duration_ms;
         assert_eq!(
             tx.departed_earliest(),
-            tx.departed() - chrono::Duration::milliseconds(1)
+            tx.departed() - jiff::SignedDuration::from_millis(1)
         );
         tx.timing.duration_ms = u64::MAX;
-        assert_eq!(tx.departed_earliest(), DateTime::<Utc>::MIN_UTC);
+        assert_eq!(tx.departed_earliest(), jiff::Timestamp::MIN);
     }
 
     #[test]
     fn a_duration_too_large_to_subtract_departs_before_everything() {
         let mut tx = make_test_transaction();
         tx.timing.duration_ms = u64::MAX;
-        assert_eq!(tx.departed(), DateTime::<Utc>::MIN_UTC);
+        assert_eq!(tx.departed(), jiff::Timestamp::MIN);
     }
     use hyper::header::HeaderValue;
     use rstest::rstest;

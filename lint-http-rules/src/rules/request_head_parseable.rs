@@ -91,7 +91,7 @@ mod tests {
         let cfg =
             crate::test_helpers::make_test_config_with_enabled_rules(&["request_head_parseable"]);
         let event = |kind| ProtocolEvent {
-            timestamp: chrono::Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: uuid::Uuid::new_v4(),
             kind,
         };

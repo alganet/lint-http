@@ -308,7 +308,7 @@ fn emit_h3_protocol_event(
     shared: &Shared,
 ) {
     let pe = crate::protocol_event::ProtocolEvent {
-        timestamp: chrono::Utc::now(),
+        timestamp: jiff::Timestamp::now(),
         connection_id,
         kind,
     };

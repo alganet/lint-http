@@ -324,7 +324,7 @@ impl Rule for ExpiresDateSyntax {
 fn what_a_wrong_weekday_costs(
     value: &str,
     resp: &crate::http_transaction::ResponseInfo,
-    received: chrono::DateTime<chrono::Utc>,
+    received: jiff::Timestamp,
 ) -> &'static str {
     let now = crate::http_date::header_timestamp(&resp.headers, "date").unwrap_or(received);
     match crate::http_date::intended_timestamp(value) {
@@ -357,7 +357,7 @@ fn what_a_wrong_weekday_costs(
 fn what_an_unreadable_date_costs(
     value: &str,
     resp: &crate::http_transaction::ResponseInfo,
-    received: chrono::DateTime<chrono::Utc>,
+    received: jiff::Timestamp,
 ) -> String {
     let now = crate::http_date::header_timestamp(&resp.headers, "date").unwrap_or(received);
     match crate::http_date::intended_timestamp(value) {
@@ -370,7 +370,7 @@ fn what_an_unreadable_date_costs(
              many caches, browsers among them, read dates leniently and keep it fresh until {}: \
              which one a client meets decides whether the stored copy is reused, so write the \
              date as an IMF-fixdate",
-            at.format("%a, %d %b %Y %H:%M:%S GMT")
+            at.strftime("%a, %d %b %Y %H:%M:%S GMT")
         ),
         None if names_a_month(value) => "so a cache holding to RFC 9111 §5.3 reads the \
              response as already expired, while browsers, whose date parsing is more lenient \

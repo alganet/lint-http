@@ -100,7 +100,7 @@ enum Timestamp {
     /// production's.
     Unparseable(crate::http_date::HttpDateDefect),
     /// A timestamp, and the text it was written as.
-    At(chrono::DateTime<chrono::Utc>, String),
+    At(jiff::Timestamp, String),
 }
 
 /// Read the first `name` field line as a timestamp.
@@ -138,10 +138,7 @@ fn timestamp(headers: &hyper::HeaderMap, name: &str) -> Timestamp {
 /// message carrying it, and reported nothing but the spelling — while the same
 /// two hours written `GMT` reported both. Which finding a response draws is not
 /// the zone token's to decide.
-fn stated_instant(
-    headers: &hyper::HeaderMap,
-    name: &str,
-) -> Option<(chrono::DateTime<chrono::Utc>, String)> {
+fn stated_instant(headers: &hyper::HeaderMap, name: &str) -> Option<(jiff::Timestamp, String)> {
     let text = crate::helpers::headers::field_line_as_written(headers.get(name)?);
     Some((crate::http_date::intended_timestamp(&text)?, text))
 }
@@ -158,14 +155,14 @@ fn stated_instant(
 /// which one it measured against.
 enum Now {
     /// The response's own `Date`, and the text it was written as.
-    Stated(chrono::DateTime<chrono::Utc>, String),
+    Stated(jiff::Timestamp, String),
     /// When the transaction was seen, for a response that states no `Date` —
     /// or states one no recipient can read, which anchors just as little.
-    Observed(chrono::DateTime<chrono::Utc>),
+    Observed(jiff::Timestamp),
 }
 
 impl Now {
-    fn at(&self) -> chrono::DateTime<chrono::Utc> {
+    fn at(&self) -> jiff::Timestamp {
         match self {
             Self::Stated(at, _) => *at,
             Self::Observed(at) => *at,
@@ -178,7 +175,10 @@ impl Now {
         match self {
             Self::Stated(_, text) => format!("Date '{}'", text),
             Self::Observed(at) => {
-                format!("the time this exchange was observed ({})", at.to_rfc3339())
+                format!(
+                    "the time this exchange was observed ({})",
+                    lint_http_core::time::rfc3339(*at)
+                )
             }
         }
     }
@@ -339,13 +339,13 @@ impl DateAndTimeHeadersConsistent {
     // cite(RFC 9110 § 8.8.2.1, label: the repair the finding names): "If the last modification time is derived from implementation-specific metadata that evaluates to some time in the future, according to the origin server's clock, then the origin server MUST replace that value with the message origination date."
     fn last_modified_not_after_date(
         headers: &hyper::HeaderMap,
-        date: chrono::DateTime<chrono::Utc>,
+        date: jiff::Timestamp,
         date_text: &str,
-        skew: chrono::Duration,
+        skew: jiff::SignedDuration,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
         let (last_modified, text) = stated_instant(headers, "last-modified")?;
-        if last_modified > date + skew {
+        if last_modified.duration_since(date) > skew {
             return Some(ctx.by_server().report_with(&LAST_MODIFIED_CONFLICTING, format!(
                 "Last-Modified '{}' is later than Date '{}', so the representation claims to have changed after the message carrying it was written; an origin whose modification time is in the future sends the Date instead, '{}'",
                 crate::helpers::shown::shown_in_finding(&text),
@@ -427,14 +427,14 @@ impl DateAndTimeHeadersConsistent {
     fn sunset_is_still_to_come(
         headers: &hyper::HeaderMap,
         now: &Now,
-        skew: chrono::Duration,
+        skew: jiff::SignedDuration,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         headers
             .get_all("sunset")
             .iter()
             .filter_map(|line| match Timestamp::of(line) {
-                Timestamp::At(sunset, text) if sunset <= now.at() - skew => {
+                Timestamp::At(sunset, text) if now.at().duration_since(sunset) >= skew => {
                     // What a client makes of the value is § 3's own reading
                     // of a past timestamp, which is the consequence to name.
                     // cite(RFC 8594 § 3): "It is safest to consider timestamps in the past mean the present time, meaning that the resource is expected to become unavailable at any time."
@@ -491,12 +491,12 @@ impl DateAndTimeHeadersConsistent {
     /// and a misspelling does not make it today's.
     fn if_modified_since_not_after_date(
         headers: &hyper::HeaderMap,
-        skew: chrono::Duration,
+        skew: jiff::SignedDuration,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
         let (since, since_text) = stated_instant(headers, "if-modified-since")?;
         let (date, date_text) = stated_instant(headers, "date")?;
-        if since > date + skew {
+        if since.duration_since(date) > skew {
             return Some(ctx.by_client().report_with(&CONDITIONAL_DATE_CONFLICTING, format!(
                 "If-Modified-Since '{}' is later than Date '{}'; conditional requests should not use a future date",
                 since_text, date_text
@@ -602,7 +602,7 @@ impl Rule for DateAndTimeHeadersConsistent {
         // Date" is strict, so this only makes the rule *more* lenient (recorded in
         // the audit ledger, not cited).
         const ALLOWED_SKEW_SECS: i64 = 60;
-        let skew = chrono::Duration::seconds(ALLOWED_SKEW_SECS);
+        let skew = jiff::SignedDuration::from_secs(ALLOWED_SKEW_SECS);
 
         // The request's own two questions, asked on their own. Neither is
         // measured against anything the response says, so a response finding is
@@ -737,6 +737,40 @@ mod tests {
     /// the recipient's parser let the second spelling report nothing but its
     /// own malformity, and the malformity is the lesser of the two things wrong
     /// with it.
+    /// A `Date` in the last minute a timestamp holds is compared, not added to:
+    /// the skew past it is no instant, and the sum panicked once the date type
+    /// ended in 9999. Twenty-nine seconds later is inside the skew, as it is
+    /// at any other date.
+    #[test]
+    fn a_date_at_the_end_of_the_calendar_is_compared_without_a_sum() {
+        let last = "Fri, 31 Dec 9999 23:59:30 GMT";
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
+            ("date", last),
+            ("if-modified-since", "Fri, 31 Dec 9999 23:59:59 GMT"),
+        ]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[
+                ("date", last),
+                ("last-modified", "Fri, 31 Dec 9999 23:59:59 GMT"),
+                ("sunset", last),
+            ]);
+        let found = crate::test_helpers::run_rule_all(
+            &DateAndTimeHeadersConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "date_and_time_headers_consistent",
+            ]),
+        );
+        assert!(
+            found
+                .iter()
+                .all(|v| v.violation != "last_modified_conflicting"),
+            "{found:?}"
+        );
+    }
+
     /// The `OWS` around a `Date` is no part of the value, so a padded date is
     /// read as the date it pads: a wrong weekday stays a wrong weekday.
     #[rstest]
@@ -1351,7 +1385,7 @@ mod tests {
         let rule = DateAndTimeHeadersConsistent;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.timestamp = "2026-08-30T00:00:00Z"
-            .parse::<chrono::DateTime<chrono::Utc>>()
+            .parse::<jiff::Timestamp>()
             .expect("a fixed observation time");
         tx.response.as_mut().expect("a response").headers =
             crate::test_helpers::make_headers_from_pairs(&[("sunset", sunset)]);

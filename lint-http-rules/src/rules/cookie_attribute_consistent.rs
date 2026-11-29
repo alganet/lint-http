@@ -877,8 +877,8 @@ impl CookieAttributeConsistent {
                         // past four digits has no rfc1123-date to write.
                         // cite(RFC 6265 § 4.1.1): "expires-av        = "Expires=" sane-cookie-date"
                         let rfc1123 = (1..=9999)
-                            .contains(&chrono::Datelike::year(&at))
-                            .then(|| at.format("%a, %d %b %Y %H:%M:%S GMT").to_string());
+                            .contains(&lint_http_core::time::utc(at).year())
+                            .then(|| at.strftime("%a, %d %b %Y %H:%M:%S GMT").to_string());
                         // Unless the value names a zone that is not Universal
                         // Time. A zone is no date-token § 5.1.1 reads, and
                         // step 6 takes the time as UTC, so `+0100` or `EST` is

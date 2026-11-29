@@ -294,9 +294,9 @@ pub fn the_day_it_falls_on(value: &str) -> String {
         |at| {
             format!(
                 "{} falls on a {}, so write '{}'",
-                at.format("%d %b %Y"),
-                at.format("%A"),
-                at.format("%a, %d %b %Y %H:%M:%S GMT")
+                at.strftime("%d %b %Y"),
+                at.strftime("%A"),
+                at.strftime("%a, %d %b %Y %H:%M:%S GMT")
             )
         },
     )

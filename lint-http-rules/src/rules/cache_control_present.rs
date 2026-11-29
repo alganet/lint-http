@@ -194,7 +194,7 @@ impl Rule for CacheControlPresent {
 fn heuristic_reach(headers: &hyper::HeaderMap) -> Option<String> {
     let modified = crate::http_date::header_timestamp(headers, "last-modified")?;
     let date = crate::http_date::header_timestamp(headers, "date")?;
-    let since = (date - modified).num_seconds();
+    let since = date.duration_since(modified).as_secs();
     (since >= 0).then(|| {
         format!(
             ": at RFC 9111 \u{a7}4.2.2's typical setting, a tenth of the {} between its Last-Modified and its Date, a cache reuses it without asking for up to {}",

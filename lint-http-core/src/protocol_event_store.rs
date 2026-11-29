@@ -10,7 +10,6 @@
 //! [`ProtocolEvent`] instead of `HttpTransaction`.
 
 use crate::protocol_event::{ProtocolEvent, ProtocolEventHistory};
-use chrono::{DateTime, Utc};
 use parking_lot::RwLock;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -115,7 +114,7 @@ impl ProtocolEventStore {
 
     /// Remove expired events from the store.
     pub fn cleanup_expired(&self) {
-        self.cleanup_expired_at(Utc::now());
+        self.cleanup_expired_at(jiff::Timestamp::now());
     }
 
     /// [`cleanup_expired`](Self::cleanup_expired) with the sweep's instant
@@ -123,9 +122,8 @@ impl ProtocolEventStore {
     /// reason it is not `#[cfg(test)]`.
     ///
     /// [`StateStore::cleanup_expired_at`]: crate::state::StateStore::cleanup_expired_at
-    pub fn cleanup_expired_at(&self, now: DateTime<Utc>) {
-        let ttl_chrono =
-            chrono::Duration::from_std(self.ttl).unwrap_or_else(|_| chrono::Duration::seconds(0));
+    pub fn cleanup_expired_at(&self, now: jiff::Timestamp) {
+        let ttl = jiff::SignedDuration::try_from(self.ttl).unwrap_or(jiff::SignedDuration::ZERO);
 
         // One instant for both maps, because they index the same events. Each
         // `cleanup_map` used to read its own clock, so an event sitting exactly
@@ -133,21 +131,21 @@ impl ProtocolEventStore {
         // `by_session` — two views of one connection disagreeing about what the
         // store holds, for no reason but the microseconds between two lock
         // acquisitions.
-        Self::cleanup_map(&self.by_connection, ttl_chrono, now);
-        Self::cleanup_map(&self.by_session, ttl_chrono, now);
+        Self::cleanup_map(&self.by_connection, ttl, now);
+        Self::cleanup_map(&self.by_session, ttl, now);
     }
 
     fn cleanup_map(
         map: &Arc<RwLock<HashMap<Uuid, Run>>>,
-        ttl: chrono::Duration,
-        now: DateTime<Utc>,
+        ttl: jiff::SignedDuration,
+        now: jiff::Timestamp,
     ) {
         let mut store = map.write();
         for run in store.values_mut() {
             let before = run.events.len();
             run.events.retain(|evt| {
-                let age = now.signed_duration_since(evt.timestamp);
-                if age < chrono::Duration::zero() {
+                let age = now.duration_since(evt.timestamp);
+                if age < jiff::SignedDuration::ZERO {
                     return false;
                 }
                 age <= ttl
@@ -165,7 +163,7 @@ mod tests {
 
     fn make_ws_event(conn: Uuid, session: Uuid) -> ProtocolEvent {
         ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: conn,
             kind: ProtocolEventKind::WebSocketFrame {
                 session_id: session,
@@ -182,7 +180,7 @@ mod tests {
 
     fn make_h3_event(conn: Uuid) -> ProtocolEvent {
         ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: conn,
             kind: ProtocolEventKind::H3StreamOpened { stream_id: 0 },
         }
@@ -249,12 +247,12 @@ mod tests {
         let store = ProtocolEventStore::new(10, 100);
         let conn = Uuid::new_v4();
         let mut old = make_h3_event(conn);
-        old.timestamp = Utc::now() - chrono::Duration::seconds(60);
+        old.timestamp = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60);
         store.record_event(&old);
         store.record_event(&make_h3_event(conn));
         assert!(store.history_for_connection(conn).reaches_start());
 
-        store.cleanup_expired_at(Utc::now());
+        store.cleanup_expired_at(jiff::Timestamp::now());
         let history = store.history_for_connection(conn);
         assert_eq!(history.len(), 1);
         assert!(!history.reaches_start());
@@ -266,7 +264,7 @@ mod tests {
         let conn = Uuid::new_v4();
         store.record_event(&make_h3_event(conn));
 
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::seconds(2));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_secs(2));
 
         assert!(store.get_history_for_connection(conn).is_empty());
     }

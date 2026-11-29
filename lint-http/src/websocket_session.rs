@@ -7,8 +7,6 @@
 //! Represents a WebSocket session as a sequence of messages exchanged after
 //! a 101 Switching Protocols upgrade. Each session is linked to the HTTP
 //! transaction that initiated the upgrade via `transaction_id`.
-
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -46,8 +44,12 @@ pub struct WebSocketMessageInfo {
     /// When the frame's header arrived at the relay. `None` in records
     /// written before this field existed — replay then falls back to the
     /// session timestamp, which is all those records ever had.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub timestamp: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "lint_http_core::time::optional_stamp"
+    )]
+    pub timestamp: Option<jiff::Timestamp>,
 }
 
 fn default_fin() -> bool {
@@ -67,7 +69,7 @@ impl WebSocketMessageInfo {
     /// where a rule needs it, and the session record is where it belongs.
     pub fn frame_event(
         &self,
-        timestamp: DateTime<Utc>,
+        timestamp: jiff::Timestamp,
         connection_id: Uuid,
         session_id: Uuid,
         extensions: &crate::protocol_event::NegotiatedExtensions,
@@ -94,7 +96,8 @@ impl WebSocketMessageInfo {
 pub struct WebSocketSession {
     pub id: Uuid,
     pub transaction_id: Uuid,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "lint_http_core::time::stamp")]
+    pub timestamp: jiff::Timestamp,
     pub duration_ms: u64,
     pub messages: Vec<WebSocketMessageInfo>,
     /// Close status code from the first Close frame, if any — kept for
@@ -126,7 +129,7 @@ impl WebSocketSession {
         Self {
             id: Uuid::new_v4(),
             transaction_id,
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             duration_ms: 0,
             messages: Vec::new(),
             close_code: None,
@@ -151,7 +154,7 @@ mod tests {
         let json = serde_json::json!({
             "id": Uuid::new_v4(),
             "transaction_id": Uuid::new_v4(),
-            "timestamp": Utc::now(),
+            "timestamp": lint_http_core::time::record_stamp(jiff::Timestamp::now()),
             "duration_ms": 12,
             "messages": [{
                 "direction": "client",
@@ -236,7 +239,7 @@ mod tests {
         let json = serde_json::json!({
             "id": Uuid::new_v4(),
             "transaction_id": Uuid::new_v4(),
-            "timestamp": Utc::now(),
+            "timestamp": lint_http_core::time::record_stamp(jiff::Timestamp::now()),
             "duration_ms": 12,
             "messages": [{
                 "direction": "client",
@@ -251,7 +254,7 @@ mod tests {
         assert_eq!(old.server_close_code, None);
 
         let mut session = WebSocketSession::new(Uuid::new_v4());
-        let stamp = Utc::now();
+        let stamp = jiff::Timestamp::now();
         session.messages.push(WebSocketMessageInfo {
             direction: MessageDirection::Client,
             opcode: 8,

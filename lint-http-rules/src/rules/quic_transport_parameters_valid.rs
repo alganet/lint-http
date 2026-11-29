@@ -279,7 +279,6 @@ mod tests {
         MessageDirection, ProtocolEvent, ProtocolEventHistory, ProtocolEventKind,
         QuicTransportParameters,
     };
-    use chrono::{DateTime, Utc};
     use uuid::Uuid;
 
     fn make_config() -> crate::config::Config {
@@ -288,10 +287,8 @@ mod tests {
         ])
     }
 
-    fn base_ts() -> DateTime<Utc> {
-        chrono::DateTime::parse_from_rfc3339("2025-01-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn base_ts() -> jiff::Timestamp {
+        "2025-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
     fn make_event(params: QuicTransportParameters) -> ProtocolEvent {

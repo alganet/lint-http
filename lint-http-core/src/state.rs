@@ -3,8 +3,6 @@
 // SPDX-License-Identifier: ISC
 
 //! State management for cross-transaction HTTP analysis.
-
-use chrono::Utc;
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -398,7 +396,7 @@ impl StateStore {
 
     /// Remove expired entries from the store.
     pub fn cleanup_expired(&self) {
-        self.cleanup_expired_at(Utc::now());
+        self.cleanup_expired_at(jiff::Timestamp::now());
     }
 
     /// [`cleanup_expired`](Self::cleanup_expired) with the sweep's instant
@@ -414,15 +412,14 @@ impl StateStore {
     /// Not `#[cfg(test)]`: a caller replaying a capture is doing exactly this —
     /// sweeping at the recording's time rather than at its own — and the method
     /// is honest about the store not owning a clock.
-    pub fn cleanup_expired_at(&self, now: chrono::DateTime<Utc>) {
+    pub fn cleanup_expired_at(&self, now: jiff::Timestamp) {
         let mut removed_keys: Vec<ResourceKey> = Vec::new();
 
         // One write lock across expiry and index pruning: a record_transaction
         // interleaved between the two could otherwise re-create a key whose
         // fresh index entries this pass then wrongly prunes.
         let mut inner = self.inner.write();
-        let ttl_chrono =
-            chrono::Duration::from_std(self.ttl).unwrap_or_else(|_| chrono::Duration::seconds(0));
+        let ttl = jiff::SignedDuration::try_from(self.ttl).unwrap_or(jiff::SignedDuration::ZERO);
 
         // `now` is the caller's, read once above the lock. It used to be read
         // inside the closure below, where it advanced as the pass walked the
@@ -431,19 +428,19 @@ impl StateStore {
         // but its position in a HashMap iteration. A sweep is one moment.
         for deque in inner.store.values_mut() {
             deque.retain(|tx| {
-                let age = now.signed_duration_since(tx.timestamp);
+                let age = now.duration_since(tx.timestamp);
                 // If timestamp is in the future (age < 0), treat as expired (remove)
-                if age < chrono::Duration::zero() {
+                if age < jiff::SignedDuration::ZERO {
                     return false;
                 }
-                age <= ttl_chrono
+                age <= ttl
             });
         }
         // An exchange whose record was never written ages out like one that
         // was: a capture that never resolved leaves nothing behind.
         inner
             .in_flight
-            .retain(|_, tx| now.signed_duration_since(tx.timestamp) <= ttl_chrono);
+            .retain(|_, tx| now.duration_since(tx.timestamp) <= ttl);
         // identify empties so we can update indexes after removal
         inner.store.retain(|key, dq| {
             if dq.is_empty() {
@@ -664,7 +661,7 @@ mod tests {
         let store = StateStore::new(300, 10);
         let client = make_client();
         let resource = "http://example.com/res";
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
 
         let mut earlier = make_test_transaction_with_response(200, &[("etag", "\"early\"")]);
         earlier.client = client.clone();
@@ -674,7 +671,7 @@ mod tests {
         let mut later = make_test_transaction_with_response(200, &[("etag", "\"late\"")]);
         later.client = client.clone();
         later.request.uri = resource.to_string();
-        later.timestamp = now + chrono::Duration::seconds(1);
+        later.timestamp = now + jiff::SignedDuration::from_secs(1);
 
         // Completion order: the later-stamped one came back first.
         store.record_transaction(&later);
@@ -701,7 +698,7 @@ mod tests {
         let client = make_client();
         let resource = "http://example.com/res";
 
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         // Started first, finished last: recorded second.
         let mut earlier = make_test_transaction_with_response(200, &[("etag", "\"early\"")]);
         earlier.client = client.clone();
@@ -711,7 +708,7 @@ mod tests {
         let mut later = make_test_transaction_with_response(200, &[("etag", "\"late\"")]);
         later.client = client.clone();
         later.request.uri = resource.to_string();
-        later.timestamp = now + chrono::Duration::seconds(1);
+        later.timestamp = now + jiff::SignedDuration::from_secs(1);
 
         // Completion order: the later-stamped one came back first.
         store.record_transaction(&later);
@@ -740,13 +737,13 @@ mod tests {
         let mut tx1 = make_test_transaction_with_response(200, &[("etag", "\"e1\"")]);
         tx1.client = client1;
         tx1.request.uri = resource.to_string();
-        tx1.timestamp = chrono::Utc::now();
+        tx1.timestamp = jiff::Timestamp::now();
         store.record_transaction(&tx1);
 
         let mut tx2 = make_test_transaction_with_response(200, &[("etag", "\"e2\"")]);
         tx2.client = client2;
         tx2.request.uri = resource.to_string();
-        tx2.timestamp = chrono::Utc::now() + chrono::Duration::seconds(1);
+        tx2.timestamp = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(1);
         store.record_transaction(&tx2);
 
         let history = store.get_history_for_resource(resource);
@@ -795,9 +792,9 @@ mod tests {
 
         let never_written = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         store.begin_in_flight(&never_written);
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::milliseconds(500));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_millis(500));
         assert_eq!(ids(&store), vec![never_written.id]);
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::seconds(2));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_secs(2));
         assert!(ids(&store).is_empty());
     }
 
@@ -825,7 +822,7 @@ mod tests {
         // A sweep *inside* the TTL keeps the entry. This half could not be
         // written while expiry was established by sleeping: proving "still
         // fresh after 0.5s" meant sleeping 0.5s and racing the assertion.
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::milliseconds(500));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_millis(500));
         assert!(
             store.get_previous(&client, resource).is_some(),
             "an entry inside its TTL survives the sweep"
@@ -833,7 +830,7 @@ mod tests {
 
         // Sweep two seconds after the fact rather than two seconds later. The
         // TTL is one second, so this is the same arithmetic without the wait.
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::seconds(2));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_secs(2));
         assert!(store.get_previous(&client, resource).is_none());
         // index should no longer have resource
         let inner2 = store.inner.read();
@@ -851,17 +848,17 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = client.clone();
         tx.request.uri = resource.to_string();
-        let recorded_at = Utc::now();
+        let recorded_at = jiff::Timestamp::now();
         tx.timestamp = recorded_at;
         store.record_transaction(&tx);
 
-        store.cleanup_expired_at(recorded_at + chrono::Duration::seconds(60));
+        store.cleanup_expired_at(recorded_at + jiff::SignedDuration::from_secs(60));
         assert!(
             store.get_previous(&client, resource).is_some(),
             "an entry exactly at the TTL is not yet expired"
         );
 
-        store.cleanup_expired_at(recorded_at + chrono::Duration::milliseconds(60_001));
+        store.cleanup_expired_at(recorded_at + jiff::SignedDuration::from_millis(60_001));
         assert!(
             store.get_previous(&client, resource).is_none(),
             "one millisecond past the TTL it is"
@@ -878,10 +875,10 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = client.clone();
         tx.request.uri = resource.to_string();
-        tx.timestamp = Utc::now() + chrono::Duration::hours(1);
+        tx.timestamp = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
         store.record_transaction(&tx);
 
-        store.cleanup_expired_at(Utc::now());
+        store.cleanup_expired_at(jiff::Timestamp::now());
         assert!(
             store.get_previous(&client, resource).is_none(),
             "a future timestamp is swept, not treated as fresh forever"
@@ -930,7 +927,7 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = client.clone();
         tx.request.uri = resource.clone();
-        tx.timestamp = Utc::now() + chrono::Duration::seconds(offset_secs);
+        tx.timestamp = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(offset_secs);
         store.record_transaction(&tx);
 
         store.cleanup_expired();
@@ -1238,7 +1235,7 @@ mod tests {
         }
 
         // Expire by naming the instant, not by waiting for it.
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::seconds(2));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_secs(2));
 
         // connection_index should be pruned
         let inner = store.inner.read();
@@ -1264,7 +1261,7 @@ mod tests {
         }
 
         // Expire by naming the instant, not by waiting for it.
-        store.cleanup_expired_at(Utc::now() + chrono::Duration::seconds(2));
+        store.cleanup_expired_at(jiff::Timestamp::now() + jiff::SignedDuration::from_secs(2));
 
         let inner = store.inner.read();
         assert!(
@@ -1292,7 +1289,7 @@ mod tests {
     fn one_clients_history_is_ordered_by_its_input_and_not_by_a_hash_seed() {
         let store = StateStore::new(300, 10);
         let client = make_client();
-        let at = Utc::now();
+        let at = jiff::Timestamp::now();
 
         // Inserted in an order that is neither sorted nor reversed, so a
         // traversal borrowing insertion order fails this too.

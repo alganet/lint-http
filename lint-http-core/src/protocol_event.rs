@@ -15,8 +15,6 @@
 //! and routed to `ProtocolRule` implementations via `lint_protocol_event` —
 //! both in the `lint-http-rules` crate, which depends on this one and not the
 //! reverse, so they are named here rather than linked.
-
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use uuid::Uuid;
@@ -90,7 +88,8 @@ pub enum NegotiatedExtensions {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProtocolEvent {
     /// When the event was observed.
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::time::stamp")]
+    pub timestamp: jiff::Timestamp,
     /// Connection this event belongs to (correlates with
     /// `HttpTransaction::connection_id`).
     pub connection_id: Uuid,
@@ -383,7 +382,7 @@ mod tests {
 
     fn make_event(kind: ProtocolEventKind) -> ProtocolEvent {
         ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: Uuid::new_v4(),
             kind,
         }
@@ -402,7 +401,7 @@ mod tests {
     fn history_with_entries() {
         let conn = Uuid::new_v4();
         let e1 = ProtocolEvent {
-            timestamp: Utc::now() + chrono::Duration::seconds(1),
+            timestamp: jiff::Timestamp::now() + jiff::SignedDuration::from_secs(1),
             connection_id: conn,
             kind: ProtocolEventKind::H3GoawayReceived {
                 stream_id: None,
@@ -410,7 +409,7 @@ mod tests {
             },
         };
         let e2 = ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: conn,
             kind: ProtocolEventKind::H3StreamOpened { stream_id: 0 },
         };

@@ -219,7 +219,6 @@ static REGISTRATION: &dyn ProtocolRule = &WebsocketFrameRsvBits;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use rstest::rstest;
     use uuid::Uuid;
 
@@ -235,7 +234,7 @@ mod tests {
         extensions: NegotiatedExtensions,
     ) -> ProtocolEvent {
         ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: Uuid::new_v4(),
             kind: ProtocolEventKind::WebSocketFrame {
                 session_id: Uuid::new_v4(),
@@ -323,7 +322,7 @@ mod tests {
     #[test]
     fn an_event_written_without_the_field_reads_back_as_unrecorded() {
         let json = serde_json::json!({
-            "timestamp": Utc::now(),
+            "timestamp": lint_http_core::time::record_stamp(jiff::Timestamp::now()),
             "connection_id": Uuid::new_v4(),
             "kind": {
                 "type": "web_socket_frame",
@@ -391,7 +390,7 @@ mod tests {
     #[test]
     fn another_event_kind_is_not_measured() {
         let event = ProtocolEvent {
-            timestamp: Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: Uuid::new_v4(),
             kind: ProtocolEventKind::H3StreamOpened { stream_id: 1 },
         };

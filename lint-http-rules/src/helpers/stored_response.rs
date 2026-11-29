@@ -690,7 +690,7 @@ mod tests {
         let at = |method: &str, status: u16, headers: &[(&str, &str)], s: i64| {
             let mut tx = crate::test_helpers::make_test_transaction_with_response(status, headers);
             tx.request.method = method.to_string();
-            tx.timestamp += chrono::Duration::seconds(s);
+            tx.timestamp += jiff::SignedDuration::from_secs(s);
             tx
         };
         let entry = at(
@@ -827,7 +827,7 @@ mod tests {
         #[case] newest_first: &[(&str, u16)],
         #[case] held: usize,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(
             newest_first
                 .iter()
@@ -836,7 +836,7 @@ mod tests {
                     let mut t =
                         crate::test_helpers::make_test_transaction_with_response(status, &[]);
                     t.request.method = method.to_string();
-                    t.timestamp = base - chrono::Duration::seconds(age as i64);
+                    t.timestamp = base - jiff::SignedDuration::from_secs(age as i64);
                     t
                 })
                 .collect(),
@@ -861,7 +861,7 @@ mod tests {
         #[case] newest_first: &[(bool, &str, u16)],
         #[case] kept: usize,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let this = crate::test_helpers::make_test_client();
         let other = crate::state::ClientIdentifier::new(
             std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
@@ -875,7 +875,7 @@ mod tests {
                     let mut t =
                         crate::test_helpers::make_test_transaction_with_response(status, &[]);
                     t.request.method = method.to_string();
-                    t.timestamp = base - chrono::Duration::seconds(age as i64);
+                    t.timestamp = base - jiff::SignedDuration::from_secs(age as i64);
                     if theirs {
                         t.client = other.clone();
                     }

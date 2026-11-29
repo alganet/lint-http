@@ -316,12 +316,12 @@ mod tests {
         crate::http_transaction::HttpTransaction,
         crate::transaction_history::TransactionHistory,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
 
         let mut earlier = crate::test_helpers::make_test_transaction_with_response(200, first);
         earlier.request.uri = "http://example/a".to_string();
         earlier.request.headers = crate::test_helpers::make_headers_from_pairs(request);
-        earlier.timestamp = base - chrono::Duration::seconds(1);
+        earlier.timestamp = base - jiff::SignedDuration::from_secs(1);
 
         let mut tx = crate::test_helpers::make_test_transaction_with_response(304, second);
         tx.request.uri = "http://example/a".to_string();
@@ -620,19 +620,19 @@ mod tests {
     /// stopped negotiating.
     #[test]
     fn the_newest_earlier_200_is_the_one_read() {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut old = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("vary", "Accept-Encoding")],
         );
         old.request.uri = "http://example/a".to_string();
         old.request.headers = crate::test_helpers::make_headers_from_pairs(ASKED);
-        old.timestamp = base - chrono::Duration::seconds(2);
+        old.timestamp = base - jiff::SignedDuration::from_secs(2);
 
         let mut recent = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         recent.request.uri = "http://example/a".to_string();
         recent.request.headers = crate::test_helpers::make_headers_from_pairs(ASKED);
-        recent.timestamp = base - chrono::Duration::seconds(1);
+        recent.timestamp = base - jiff::SignedDuration::from_secs(1);
 
         let mut tx = crate::test_helpers::make_test_transaction_with_response(304, &[]);
         tx.request.uri = "http://example/a".to_string();

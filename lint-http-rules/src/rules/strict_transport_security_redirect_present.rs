@@ -231,7 +231,7 @@ mod tests {
         tx: &crate::http_transaction::HttpTransaction,
     ) -> Vec<Violation> {
         for (i, past) in earlier.iter_mut().enumerate() {
-            past.timestamp = tx.timestamp - chrono::Duration::seconds(i as i64 + 1);
+            past.timestamp = tx.timestamp - jiff::SignedDuration::from_secs(i as i64 + 1);
         }
         crate::test_helpers::run_rule_all(
             &StrictTransportSecurityRedirectPresent,

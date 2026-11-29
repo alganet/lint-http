@@ -288,9 +288,7 @@ impl Rule for CacheCoherence {
             // cite(RFC 9110 § 8.8.2): "The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified"
             // cite(RFC 9110 § 6.6.1): "The "Date" header field represents the date and time at which the message was originated"
             // cite(RFC 9110 § 3.7): "All HTTP requirements applicable to an origin server also apply to the outbound communication of a gateway."
-            fn rep_time(
-                headers: &hyper::HeaderMap,
-            ) -> Option<(chrono::DateTime<chrono::Utc>, &str)> {
+            fn rep_time(headers: &hyper::HeaderMap) -> Option<(jiff::Timestamp, &str)> {
                 let s = headers.get("last-modified")?.to_str().ok()?.trim();
                 let dt = crate::http_date::parse_http_date_to_datetime(s).ok()?;
                 Some((dt, s))
@@ -313,7 +311,7 @@ impl Rule for CacheCoherence {
             // scan: the history holds every client's exchanges with this target
             // (`ByResourceAll`), and the dates compared are only the ones this
             // client was sent.
-            let mut max_prev: Option<(chrono::DateTime<chrono::Utc>, &str)> = None;
+            let mut max_prev: Option<(jiff::Timestamp, &str)> = None;
             for (prev, prev_resp) in
                 crate::helpers::stored_response::own_responses_since_replacement(
                     history, &tx.client,
@@ -480,7 +478,7 @@ mod tests {
             200,
             &edited("Wed, 21 Oct 2015 08:28:00 GMT"),
         );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg,).is_none());
     }
@@ -512,7 +510,7 @@ mod tests {
         let mut fields = vec![("date", "Sat, 19 Sep 2026 21:50:15 GMT")];
         fields.extend_from_slice(later);
         let mut curr = make_resp_tx("https://example.com/foo", 200, &fields);
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(2);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(2);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
     }
@@ -531,7 +529,7 @@ mod tests {
             200,
             &[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")],
         );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).expect("a finding");
         assert_eq!(v.violation, "cache_response_conflicting");
@@ -571,7 +569,7 @@ mod tests {
                 ("age", "31"),
             ],
         );
-        hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+        hit.timestamp = miss.timestamp + jiff::SignedDuration::from_secs(5);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
         assert!(crate::test_helpers::run_rule(&rule, &hit, &history, &cfg).is_none());
     }
@@ -599,7 +597,7 @@ mod tests {
                 ("age", "700"),
             ],
         );
-        hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+        hit.timestamp = miss.timestamp + jiff::SignedDuration::from_secs(5);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
         let v = crate::test_helpers::run_rule(&rule, &hit, &history, &cfg).expect("a finding");
         assert_eq!(v.violation, "cache_response_conflicting");
@@ -637,7 +635,7 @@ mod tests {
                     ("age", "597"),
                 ],
             );
-            hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+            hit.timestamp = miss.timestamp + jiff::SignedDuration::from_secs(5);
             hit.timing.duration_ms = duration_ms;
             let history =
                 crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
@@ -677,7 +675,7 @@ mod tests {
                     ("age", "31"),
                 ],
             );
-            hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+            hit.timestamp = miss.timestamp + jiff::SignedDuration::from_secs(5);
             let history =
                 crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
             assert_eq!(
@@ -724,7 +722,7 @@ mod tests {
         let mut headers = vec![("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT")];
         headers.extend_from_slice(hit_headers);
         let mut hit = make_resp_tx("https://example.com/foo", 200, &headers);
-        hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+        hit.timestamp = miss.timestamp + jiff::SignedDuration::from_secs(5);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
         assert_eq!(
             crate::test_helpers::run_rule(&rule, &hit, &history, &cfg).is_none(),
@@ -758,7 +756,7 @@ mod tests {
             200,
             &[("date", "Sat, 29 Aug 2026 23:57:53 GMT")],
         );
-        bare.timestamp = first.timestamp + chrono::Duration::seconds(1);
+        bare.timestamp = first.timestamp + jiff::SignedDuration::from_secs(1);
         let mut curr = make_resp_tx(
             "https://example.com/foo",
             200,
@@ -767,7 +765,7 @@ mod tests {
                 ("date", "Sat, 29 Aug 2026 23:57:54 GMT"),
             ],
         );
-        curr.timestamp = first.timestamp + chrono::Duration::seconds(2);
+        curr.timestamp = first.timestamp + jiff::SignedDuration::from_secs(2);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![bare, first]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
@@ -790,13 +788,13 @@ mod tests {
             200,
             &[("date", "Sun, 30 Aug 2026 01:40:00 GMT")],
         );
-        bare.timestamp = first.timestamp + chrono::Duration::seconds(1);
+        bare.timestamp = first.timestamp + jiff::SignedDuration::from_secs(1);
         let mut curr = make_resp_tx(
             "https://example.com/foo",
             200,
             &[("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT")],
         );
-        curr.timestamp = first.timestamp + chrono::Duration::seconds(2);
+        curr.timestamp = first.timestamp + jiff::SignedDuration::from_secs(2);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![bare, first]);
         let v = crate::test_helpers::run_rule(&rule, &curr, &history, &cfg);
@@ -819,9 +817,9 @@ mod tests {
             304,
             &edited("Sun, 30 Aug 2026 00:02:09 GMT"),
         );
-        revalidated.timestamp = hit.timestamp + chrono::Duration::seconds(1);
+        revalidated.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(1);
         let mut curr = make_resp_tx("https://example.com/foo", 200, &edited(stored));
-        curr.timestamp = hit.timestamp + chrono::Duration::seconds(2);
+        curr.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(2);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             revalidated,
             hit,
@@ -845,9 +843,9 @@ mod tests {
                 refused,
                 &edited("Sun, 30 Aug 2026 01:18:28 GMT"),
             );
-            declined.timestamp = hit.timestamp + chrono::Duration::seconds(1);
+            declined.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(1);
             let mut curr = make_resp_tx("https://example.com/foo", 200, &edited(stored));
-            curr.timestamp = hit.timestamp + chrono::Duration::seconds(2);
+            curr.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(2);
             let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
                 declined, hit,
             ]);
@@ -875,7 +873,7 @@ mod tests {
             416,
             &edited("Sun, 30 Aug 2026 01:41:17 GMT"),
         );
-        curr.timestamp = hit.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![hit]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
     }
@@ -896,7 +894,7 @@ mod tests {
             206,
             &[("last-modified", "Sun, 30 Aug 2026 01:30:05 GMT")],
         );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(&rule, &curr, &history, &cfg);
         assert_eq!(v.unwrap().violation, "cache_response_conflicting");
@@ -919,9 +917,9 @@ mod tests {
                 200,
                 &edited("Sun, 30 Aug 2026 00:02:09 GMT"),
             );
-            aside.timestamp = hit.timestamp + chrono::Duration::seconds(1);
+            aside.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(1);
             let mut curr = make_resp_tx("https://example.com/foo", 200, &edited(stored));
-            curr.timestamp = hit.timestamp + chrono::Duration::seconds(2);
+            curr.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(2);
             let history =
                 crate::transaction_history::TransactionHistory::from_transactions(vec![aside, hit]);
             assert!(
@@ -949,7 +947,7 @@ mod tests {
             200,
             &edited("Sun, 30 Aug 2026 01:07:09 GMT"),
         );
-        curr.timestamp = hit.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = hit.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![hit]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
     }
@@ -971,7 +969,7 @@ mod tests {
             200,
             &[("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT")],
         );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(&rule, &curr, &history, &cfg);
         assert_eq!(v.unwrap().violation, "cache_response_conflicting");
@@ -999,7 +997,7 @@ mod tests {
             200,
             &[("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT")],
         );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(
             crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none(),
@@ -1035,13 +1033,13 @@ mod tests {
             &[("last-modified", "Tue, 29 Sep 2026 09:00:00 GMT")],
         );
         let mut write = make_method_tx(method, uri, status, &[]);
-        write.timestamp = newer.timestamp + chrono::Duration::seconds(1);
+        write.timestamp = newer.timestamp + jiff::SignedDuration::from_secs(1);
         let mut older = make_resp_tx(
             uri,
             200,
             &[("last-modified", "Mon, 28 Sep 2026 09:00:00 GMT")],
         );
-        older.timestamp = newer.timestamp + chrono::Duration::seconds(2);
+        older.timestamp = newer.timestamp + jiff::SignedDuration::from_secs(2);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![write, newer]);
         assert_eq!(
@@ -1111,9 +1109,9 @@ mod tests {
             std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
             "another-agent".to_string(),
         );
-        theirs.timestamp = newer.timestamp + chrono::Duration::seconds(1);
+        theirs.timestamp = newer.timestamp + jiff::SignedDuration::from_secs(1);
         let mut older = make_resp_tx(uri, 200, &[("last-modified", current_last_modified)]);
-        older.timestamp = newer.timestamp + chrono::Duration::seconds(2);
+        older.timestamp = newer.timestamp + jiff::SignedDuration::from_secs(2);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![theirs, newer]);
         assert_eq!(
@@ -1151,7 +1149,7 @@ mod tests {
                 ("last-modified", "Sun, 30 Aug 2026 01:30:05 GMT"),
             ],
         );
-        compressed.timestamp = identity.timestamp + chrono::Duration::seconds(1);
+        compressed.timestamp = identity.timestamp + jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![identity]);
         assert!(crate::test_helpers::run_rule(&rule, &compressed, &history, &cfg).is_none());
@@ -1182,7 +1180,7 @@ mod tests {
                 ("last-modified", "Sun, 30 Aug 2026 01:12:41 GMT"),
             ],
         );
-        curr.timestamp = first.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = first.timestamp + jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![first]);
         let v = crate::test_helpers::run_rule(&rule, &curr, &history, &cfg);
@@ -1211,7 +1209,7 @@ mod tests {
                 ("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT"),
             ],
         );
-        curr.timestamp = first.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = first.timestamp + jiff::SignedDuration::from_secs(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![first]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
@@ -1223,7 +1221,7 @@ mod tests {
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         let prev = make_resp_tx("https://example.com/foo", 200, &[]);
         let mut curr = make_resp_tx("https://example.com/foo", 200, &[]);
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
+        curr.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg,).is_none());
     }

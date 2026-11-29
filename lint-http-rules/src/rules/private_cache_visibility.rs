@@ -149,7 +149,7 @@ impl Rule for PrivateCacheVisibility {
                 })
                 .map(|etag| crate::helpers::validator::normalize_etag(&etag))
                 .collect();
-            let private_last_modified: Vec<chrono::DateTime<chrono::Utc>> = private_responses()
+            let private_last_modified: Vec<jiff::Timestamp> = private_responses()
                 .filter_map(|(_, resp)| {
                     crate::http_date::header_timestamp(&resp.headers, "last-modified")
                 })
@@ -173,7 +173,7 @@ impl Rule for PrivateCacheVisibility {
                 })
                 .map(|etag| crate::helpers::validator::normalize_etag(&etag))
                 .collect();
-            let own_last_modified: Vec<chrono::DateTime<chrono::Utc>> = own()
+            let own_last_modified: Vec<jiff::Timestamp> = own()
                 .filter_map(|(_, resp)| {
                     crate::http_date::header_timestamp(&resp.headers, "last-modified")
                 })
@@ -193,7 +193,7 @@ impl Rule for PrivateCacheVisibility {
                 let tag = crate::helpers::validator::normalize_etag(member);
                 private_etags.contains(&tag) && !own_etags.contains(&tag)
             };
-            let leaked_date = |dt: &chrono::DateTime<chrono::Utc>| {
+            let leaked_date = |dt: &jiff::Timestamp| {
                 private_last_modified.contains(dt) && !own_last_modified.contains(dt)
             };
 
@@ -288,14 +288,13 @@ static REGISTRATION: &dyn crate::rules::Rule = &PrivateCacheVisibility;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
 
     fn make_prev(
         client: crate::state::ClientIdentifier,
         cc: Option<&str>,
         etag: Option<&str>,
         last_mod: Option<&str>,
-        ts: chrono::DateTime<chrono::Utc>,
+        ts: jiff::Timestamp,
     ) -> crate::http_transaction::HttpTransaction {
         let mut prev = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         prev.request.method = "GET".to_string();
@@ -348,7 +347,7 @@ mod tests {
     #[test]
     fn same_client_private_not_flagged() {
         let rule = PrivateCacheVisibility;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client = crate::test_helpers::make_test_client();
 
         let prev = make_prev(client.clone(), Some("private"), Some("\"a\""), None, ts);
@@ -396,7 +395,7 @@ mod tests {
         #[case] reports: bool,
     ) {
         let rule = PrivateCacheVisibility;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client1 = crate::test_helpers::make_test_client();
         let mut client2 = client1.clone();
         client2.user_agent = "other".to_string();
@@ -425,7 +424,7 @@ mod tests {
     #[test]
     fn private_from_other_client_flagged_etag() {
         let rule = PrivateCacheVisibility;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client1 = crate::test_helpers::make_test_client();
         let mut client2 = client1.clone();
         client2.user_agent = "other".to_string();
@@ -470,7 +469,7 @@ mod tests {
     #[case::if_range_tag("if-range", "\"a\"")]
     #[case::if_range_date("if-range", "Mon, 01 Jan 2024 00:00:00 GMT")]
     fn a_validator_this_client_was_handed_is_its_own(#[case] field: &str, #[case] value: &str) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client1 = crate::test_helpers::make_test_client();
         let mut client2 = client1.clone();
         client2.user_agent = "other".to_string();
@@ -481,14 +480,14 @@ mod tests {
             Some("private"),
             Some("\"a\""),
             lm,
-            ts - chrono::Duration::seconds(2),
+            ts - jiff::SignedDuration::from_secs(2),
         );
         let mine = make_prev(
             client1.clone(),
             Some("private"),
             Some("\"a\""),
             lm,
-            ts - chrono::Duration::seconds(1),
+            ts - jiff::SignedDuration::from_secs(1),
         );
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = client1;
@@ -518,7 +517,7 @@ mod tests {
     #[test]
     fn private_from_other_client_flagged_last_modified() {
         let rule = PrivateCacheVisibility;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client1 = crate::test_helpers::make_test_client();
         let mut client2 = client1.clone();
         client2.user_agent = "other".to_string();
@@ -545,7 +544,7 @@ mod tests {
     #[test]
     fn non_private_from_other_client_not_flagged() {
         let rule = PrivateCacheVisibility;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client1 = crate::test_helpers::make_test_client();
         let mut client2 = client1.clone();
         client2.user_agent = "other".to_string();
@@ -581,7 +580,7 @@ mod tests {
             v.extend_from_slice(after.as_bytes());
             hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
         };
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client = crate::test_helpers::make_test_client();
         let mut other = client.clone();
         other.user_agent = "other".to_string();
@@ -594,7 +593,7 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = client;
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         tx.request
             .headers
             .insert("if-none-match", value("\"caf", "\""));
@@ -624,7 +623,7 @@ mod tests {
         ("if-modified-since", "Sun, 06 Nov 1994 08:49:37 GMT"),
     ])]
     fn every_leaked_validator_is_reported(#[case] fields: &[(&str, &str)]) {
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let client = crate::test_helpers::make_test_client();
         let mut other = client.clone();
         other.user_agent = "other".to_string();
@@ -639,7 +638,7 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = client;
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(10);
         for (name, value) in fields {
             tx.request.headers.append(
                 hyper::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),

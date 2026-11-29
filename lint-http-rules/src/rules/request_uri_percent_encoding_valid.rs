@@ -663,13 +663,13 @@ mod tests {
         #[case] reported: bool,
     ) {
         let rule = RequestUriPercentEncodingValid;
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut redirect = crate::test_helpers::make_test_transaction_with_response(
             302,
             &[("location", location)],
         );
         redirect.request.uri = "https://a.example/start".into();
-        redirect.timestamp = ts - chrono::Duration::seconds(2);
+        redirect.timestamp = ts - jiff::SignedDuration::from_secs(2);
         redirect.timing.duration_ms = 4000;
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.request.uri = then.into();

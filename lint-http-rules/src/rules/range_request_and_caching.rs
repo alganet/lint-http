@@ -538,9 +538,10 @@ fn weak_date(if_range: &str, last_modified: &str, date: Option<&str>) -> Option<
     let Ok(at) = crate::http_date::parse_http_date_to_datetime(date) else {
         return Some(format!("carries a Date, '{date}', that names no instant"));
     };
-    // The difference, not `stored + 1s`: an addition past chrono's last instant
-    // panics, and a subtraction of two instants it holds does not.
-    (at.signed_duration_since(stored) < chrono::Duration::seconds(1))
+    // The difference, not `stored + 1s`: an addition past the last instant a
+    // timestamp holds panics, and a subtraction of two instants it holds does
+    // not.
+    (at.duration_since(stored) < jiff::SignedDuration::from_secs(1))
         .then(|| format!("carries Date '{date}', less than one second after it"))
 }
 
@@ -563,7 +564,7 @@ mod tests {
     /// The findings on a range request after `earlier`, each exchange given
     /// its own request fields: `(request, status, response)`, oldest first.
     fn after_variants(earlier: &[Exchange<'_>], request: &[(&str, &str)]) -> Vec<Violation> {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let n = earlier.len() as i64;
         let mut entries: Vec<_> = earlier
             .iter()
@@ -575,7 +576,7 @@ mod tests {
                 past.request.uri = "/resource".to_string();
                 past.client = crate::test_helpers::make_test_client();
                 past.request.headers = crate::test_helpers::make_headers_from_pairs(rq);
-                past.timestamp = base - chrono::Duration::seconds(n - i as i64);
+                past.timestamp = base - jiff::SignedDuration::from_secs(n - i as i64);
                 past
             })
             .collect();
@@ -676,7 +677,7 @@ mod tests {
             "a fixture for this rule sends a Range"
         );
 
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let mut entries = Vec::new();
         for (age, (status, headers)) in earlier.iter().rev().enumerate() {
             let mut past =
@@ -684,7 +685,7 @@ mod tests {
             past.request.method = "GET".to_string();
             past.request.uri = "/resource".to_string();
             past.client = crate::test_helpers::make_test_client();
-            past.timestamp = base - chrono::Duration::seconds(age as i64 + 1);
+            past.timestamp = base - jiff::SignedDuration::from_secs(age as i64 + 1);
             // A 206 is the fulfilment of a range request, so the request that
             // drew one carries the `Range` it was fulfilling. Without it a
             // stored partial copy in these fixtures would name no unit, and the
@@ -1395,13 +1396,13 @@ mod tests {
         #[case] if_range: &str,
         #[case] expected: usize,
     ) {
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let exchange = |method: &str, status: u16, rs: &[(&str, &str)], ago: i64| {
             let mut past = crate::test_helpers::make_test_transaction_with_response(status, rs);
             past.request.method = method.to_string();
             past.request.uri = "/resource".to_string();
             past.client = crate::test_helpers::make_test_client();
-            past.timestamp = base - chrono::Duration::seconds(ago);
+            past.timestamp = base - jiff::SignedDuration::from_secs(ago);
             past
         };
         let mut partial = exchange(

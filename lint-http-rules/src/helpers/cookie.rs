@@ -222,7 +222,7 @@ pub struct Cookie {
     pub secure: bool,
     /// Expiration time, if known (computed from Max-Age or Expires).  A value
     /// less-or-equal to the transaction timestamp is treated as expired.
-    pub expiration: Option<chrono::DateTime<chrono::Utc>>,
+    pub expiration: Option<jiff::Timestamp>,
     /// Parsed SameSite directive (if any).
     pub same_site: SameSite,
 }
@@ -250,7 +250,7 @@ fn domain_match(string: &str, domain: &str) -> bool {
 
 impl Cookie {
     /// Returns `true` if the cookie is considered expired at `when`.
-    pub fn is_expired_at(&self, when: chrono::DateTime<chrono::Utc>) -> bool {
+    pub fn is_expired_at(&self, when: jiff::Timestamp) -> bool {
         if let Some(exp) = self.expiration {
             exp <= when
         } else {
@@ -518,7 +518,7 @@ struct Written {
     path: Option<String>,
     secure: bool,
     max_age: Option<i64>,
-    expires: Option<chrono::DateTime<chrono::Utc>>,
+    expires: Option<jiff::Timestamp>,
     same_site: SameSite,
     /// Whether the line wrote `Partitioned`, in any case.
     partitioned: bool,
@@ -786,7 +786,7 @@ pub fn parse_set_cookie(
     header_value: &str,
     request_uri: &str,
     request_headers: &hyper::HeaderMap,
-    timestamp: chrono::DateTime<chrono::Utc>,
+    timestamp: jiff::Timestamp,
 ) -> Option<Cookie> {
     let written = read_set_cookie(header_value, request_uri)?;
     let request_host = default_domain(request_uri, request_headers);
@@ -872,23 +872,20 @@ pub fn max_age_seconds(value: &str) -> Option<i64> {
     })
 }
 
-/// The instant `seconds` after `from`, or the last one a `DateTime` holds.
+/// The instant `seconds` after `from`, or the last one a timestamp holds.
 ///
 /// **A lifetime is not bounded by the date type.** `1*DIGIT` has no width, and
-/// thirteen digits of seconds already reach past the last instant `chrono`
-/// represents; the `+` that computed this panicked on it. That took the whole
+/// twelve digits of seconds already reach past the last instant a timestamp
+/// represents, in the year 9999; the `+` that computed this once panicked on
+/// such a value. That took the whole
 /// run down on a value the grammar admits, once a later request sent the
 /// cookie back. The user agent keeps such a cookie past every instant any
 /// capture is compared against, and the last representable one says exactly
 /// that.
 // cite(RFC 6265 § 5.2.2): "Otherwise, let the expiry-time be the current date and time plus delta-seconds seconds."
-fn expiry_after(
-    from: chrono::DateTime<chrono::Utc>,
-    seconds: i64,
-) -> chrono::DateTime<chrono::Utc> {
-    chrono::TimeDelta::try_seconds(seconds)
-        .and_then(|lifetime| from.checked_add_signed(lifetime))
-        .unwrap_or(chrono::DateTime::<chrono::Utc>::MAX_UTC)
+fn expiry_after(from: jiff::Timestamp, seconds: i64) -> jiff::Timestamp {
+    from.checked_add(jiff::SignedDuration::from_secs(seconds))
+        .unwrap_or(jiff::Timestamp::MAX)
 }
 
 /// The first character in a `cookie-value` that is not a `cookie-octet`.
@@ -1056,7 +1053,7 @@ pub fn pairs_handed(history: &crate::transaction_history::TransactionHistory) ->
 // cite(RFC 6265 § 5.4): "The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:"
 pub fn build_cookie_store(
     history: &crate::transaction_history::TransactionHistory,
-    at: chrono::DateTime<chrono::Utc>,
+    at: jiff::Timestamp,
 ) -> Vec<Cookie> {
     // filter out cookies expired by the evaluation timestamp
     walk_the_store(history, at)
@@ -1069,27 +1066,20 @@ pub fn build_cookie_store(
 
 /// A cookie the store no longer holds, beside the instant its answer arrived
 /// and the instant the answer replacing or deleting it did.
-type Removed = (
-    Cookie,
-    chrono::DateTime<chrono::Utc>,
-    chrono::DateTime<chrono::Utc>,
-);
+type Removed = (Cookie, jiff::Timestamp, jiff::Timestamp);
 
 /// [`build_cookie_store`]'s walk: the store at `at`, each cookie beside the
 /// instant its answer arrived, and the exchanges whose answers it did not
 /// store from because their requests left without it.
 fn walk_the_store(
     history: &crate::transaction_history::TransactionHistory,
-    at: chrono::DateTime<chrono::Utc>,
-) -> (
-    Vec<(Cookie, chrono::DateTime<chrono::Utc>)>,
-    Vec<uuid::Uuid>,
-) {
+    at: jiff::Timestamp,
+) -> (Vec<(Cookie, jiff::Timestamp)>, Vec<uuid::Uuid>) {
     let history = history.complete_by(at);
     let history_items: Vec<_> = history.iter().collect();
     // Each cookie beside the instant its answer arrived, which is what
     // `left_without_the_store` asks of the store a request left with.
-    let mut live_cookies: Vec<(Cookie, chrono::DateTime<chrono::Utc>)> = Vec::new();
+    let mut live_cookies: Vec<(Cookie, jiff::Timestamp)> = Vec::new();
     // Each cookie an answer replaced or deleted, beside the instant it arrived
     // and the instant that answer did. The walk reaches a request at its
     // stamp, and an answer stamped between its departure and its stamp has
@@ -1285,7 +1275,7 @@ pub fn may_hold(
 // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie was received from a request which is navigating a top-level traversable [HTML] (e.g. if the request's "reserved client" is either null or an environment whose "target browsing context"'s navigable is a top-level traversable), skip the remaining substeps and continue processing the cookie."
 fn left_without_the_store(
     tx: &crate::http_transaction::HttpTransaction,
-    store: &[(Cookie, chrono::DateTime<chrono::Utc>)],
+    store: &[(Cookie, jiff::Timestamp)],
     removed: &[Removed],
 ) -> bool {
     if tx.request.headers.contains_key("cookie") {
@@ -1349,7 +1339,7 @@ fn left_without_the_store(
 // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie's secure-only-flag is false, and the request-uri does not denote a "secure" connection, then abort this algorithm and ignore the cookie entirely if the cookie store contains one or more cookies that meet all of the following criteria:"
 fn overlays_a_secure_cookie(
     cookie: &Cookie,
-    store: &[(Cookie, chrono::DateTime<chrono::Utc>)],
+    store: &[(Cookie, jiff::Timestamp)],
     set_by: &crate::http_transaction::HttpTransaction,
 ) -> bool {
     if cookie.secure {
@@ -1401,7 +1391,7 @@ fn overlays_a_secure_cookie(
 ///
 // cite(RFC 6265 § 5.1.1): "The user agent MUST use an algorithm equivalent to
 // the following algorithm to parse a cookie-date."
-pub fn cookie_date_instant(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+pub fn cookie_date_instant(s: &str) -> Option<jiff::Timestamp> {
     // cite(RFC 6265 § 5.1.1): "delimiter       = %x09 / %x20-2F / %x3B-40 / %x5B-60 / %x7B-7E"
     fn is_delimiter(b: u8) -> bool {
         b == 0x09
@@ -1505,7 +1495,7 @@ pub fn cookie_date_instant(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
     //
     // cite(RFC 6265 § 5.1.1): "If no such date exists, abort these steps and fail to parse the cookie-date."
     let (Ok(year), Ok(month), Ok(day)) = (
-        i32::try_from(year),
+        u32::try_from(year),
         u32::try_from(month),
         u32::try_from(day_of_month),
     ) else {
@@ -1522,9 +1512,11 @@ pub fn cookie_date_instant(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
     ) else {
         return None;
     };
-    chrono::NaiveDate::from_ymd_opt(year, month, day)?
-        .and_hms_opt(hour, minute, second)
-        .map(|naive| naive.and_utc())
+    let date = lint_http_core::time::civil_date(year, month, day)?;
+    lint_http_core::time::from_utc(lint_http_core::time::civil_date_time(
+        date,
+        (hour, minute, second),
+    )?)
 }
 
 /// Whether § 5.1.1's algorithm reads any instant at all out of this value.
@@ -1640,7 +1632,7 @@ mod tests {
     /// earlier `Path` decides.
     #[test]
     fn the_store_keeps_what_the_parser_keeps() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let long_pair = format!("n={}", "v".repeat(4096));
         assert!(
             parse_set_cookie(&long_pair, "https://example.com/a/b", &no_headers(), ts).is_none()
@@ -1657,7 +1649,7 @@ mod tests {
     #[test]
     fn parse_set_cookie_defaults_and_attributes() {
         // basic name/value and default domain/path from a multi-segment URI
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let c = parse_set_cookie(
             "SID=abc123",
             "https://example.com/foo/bar",
@@ -1709,7 +1701,7 @@ mod tests {
 
     #[test]
     fn cookie_domain_path_matching() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let base = parse_set_cookie(
             "a=1; Domain=example.com; Path=/sub",
             "https://example.com/",
@@ -1735,11 +1727,11 @@ mod tests {
 
     #[test]
     fn cookie_expiration_checks() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let c =
             parse_set_cookie("x=1; Max-Age=1", "https://example.com/", &no_headers(), ts).unwrap();
         assert!(!c.is_expired_at(ts));
-        assert!(c.is_expired_at(ts + chrono::Duration::seconds(2)));
+        assert!(c.is_expired_at(ts + jiff::SignedDuration::from_secs(2)));
         let c2 =
             parse_set_cookie("y=1; Max-Age=0", "https://example.com/", &no_headers(), ts).unwrap();
         assert!(c2.is_expired_at(ts));
@@ -1779,22 +1771,22 @@ mod tests {
         false
     )]
     fn the_max_age_read_decides_whether_expires_counts(#[case] line: &str, #[case] expired: bool) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let c = parse_set_cookie(line, "https://example.com/", &no_headers(), ts).unwrap();
         assert_eq!(c.is_expired_at(ts), expired, "{line}");
     }
 
     /// A lifetime past the last instant the date type holds is the last
-    /// instant, and not a panic. Thirteen digits is the first width that
-    /// crosses it; the widest `i64` also crosses `TimeDelta`'s own range.
+    /// instant, and not a panic. Twelve digits is the first width that
+    /// crosses it, and the widest `i64` is read the same way.
     #[rstest]
     #[case("a=1; Max-Age=9999999999999")]
     #[case("a=1; Max-Age=9223372036854775807")]
     fn a_lifetime_past_the_date_type_is_the_last_instant(#[case] line: &str) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let c = parse_set_cookie(line, "https://example.com/", &no_headers(), ts).unwrap();
-        assert_eq!(c.expiration, Some(chrono::DateTime::<chrono::Utc>::MAX_UTC));
-        assert!(!c.is_expired_at(ts + chrono::Duration::days(365 * 1000)));
+        assert_eq!(c.expiration, Some(jiff::Timestamp::MAX));
+        assert!(!c.is_expired_at(ts + jiff::SignedDuration::from_hours(24 * 365 * 1000)));
     }
 
     /// The store reads `Expires` with § 5.1.1, so the spellings a user agent
@@ -1820,9 +1812,7 @@ mod tests {
         #[case] expires: &str,
         #[case] expired: bool,
     ) {
-        let ts = chrono::DateTime::parse_from_rfc3339("2026-09-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
+        let ts = "2026-09-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap();
         let cookie = parse_set_cookie(
             &format!("sid=abc; Expires={expires}"),
             "https://example.com/",
@@ -1848,7 +1838,7 @@ mod tests {
     #[case("Sat, 31-Feb-2026 00:00:00 GMT")]
     #[case("NotADate")]
     fn an_unreadable_expires_leaves_the_cookie_without_one(#[case] expires: &str) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let cookie = parse_set_cookie(
             &format!("sid=abc; Expires={expires}"),
             "https://example.com/",
@@ -1862,19 +1852,19 @@ mod tests {
 
     #[test]
     fn build_store_override_keeps_new() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let t1 = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("set-cookie", "a=one")],
         );
         let mut t1 = t1;
-        t1.timestamp = ts - chrono::Duration::seconds(20);
+        t1.timestamp = ts - jiff::SignedDuration::from_secs(20);
         let t2 = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("set-cookie", "a=two")],
         );
         let mut t2 = carrying(t2, "a=one");
-        t2.timestamp = ts - chrono::Duration::seconds(10);
+        t2.timestamp = ts - jiff::SignedDuration::from_secs(10);
         // history newest first order is provided by constructor
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![t2, t1]);
@@ -1885,7 +1875,7 @@ mod tests {
 
     #[test]
     fn build_store_domain_path_matching() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let mut tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("set-cookie", "b=1; Domain=example.com; Path=/foo")],
@@ -1893,7 +1883,7 @@ mod tests {
         // A host the `Domain` covers: from the fixture's `http://example/`,
         // § 5.7 ignores the cookie, since `example` does not domain-match it.
         tx.request.uri = "http://www.example.com/foo".into();
-        tx.timestamp = ts - chrono::Duration::seconds(10);
+        tx.timestamp = ts - jiff::SignedDuration::from_secs(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![tx]);
         let store = build_cookie_store(&history, ts);
         assert_eq!(store.len(), 1);
@@ -1913,7 +1903,7 @@ mod tests {
     /// is that nothing named a host, which is `None` and not a cookie.
     #[test]
     fn a_host_only_cookies_domain_is_the_host_the_request_addressed() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let host = |h: &str| {
             let mut m = hyper::HeaderMap::new();
             m.insert("host", hyper::header::HeaderValue::from_str(h).unwrap());
@@ -1959,7 +1949,7 @@ mod tests {
     #[test]
     fn the_secure_only_requirement_needs_a_scheme_to_fail() {
         use crate::helpers::request_target::ConnectionSecurity::{Insecure, Secure, Unstated};
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let secure = parse_set_cookie("n=1; Secure", "https://a.example/", &no_headers(), ts)
             .expect("a cookie");
         let plain =
@@ -2011,7 +2001,7 @@ mod tests {
 
     #[test]
     fn build_store_filters_expired_and_overrides() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         // create history with two responses that set the same name
         let mut t1 = crate::test_helpers::make_test_transaction();
         t1.request.uri = "https://example.com/".into();
@@ -2026,7 +2016,7 @@ mod tests {
             body_interrupted: false,
             trailers: None,
         });
-        t1.timestamp = ts - chrono::Duration::seconds(10);
+        t1.timestamp = ts - jiff::SignedDuration::from_secs(10);
 
         let mut t2 = crate::test_helpers::make_test_transaction();
         t2.request.uri = "https://example.com/".into();
@@ -2041,7 +2031,7 @@ mod tests {
             body_interrupted: false,
             trailers: None,
         });
-        t2.timestamp = ts - chrono::Duration::seconds(5);
+        t2.timestamp = ts - jiff::SignedDuration::from_secs(5);
         let t2 = carrying(t2, "a=1");
 
         // newest-first: t2 happened later than t1
@@ -2119,7 +2109,7 @@ mod tests {
                 hyper::header::HeaderValue::from_static("example.com"),
             );
         }
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         assert_eq!(
             parse_set_cookie(line, target, &headers, ts).is_some(),
             stored,
@@ -2140,7 +2130,7 @@ mod tests {
             line,
             "https://example.com/",
             &no_headers(),
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         )
         .expect("a cookie");
         assert!(c.host_only);
@@ -2155,7 +2145,7 @@ mod tests {
             "a=1; Path=/x; Path=y",
             "https://example.com/d/e",
             &no_headers(),
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         )
         .expect("a cookie");
         assert_eq!(c.path, "/d");
@@ -2164,7 +2154,7 @@ mod tests {
     fn set_cookie_tx(
         uri: &str,
         line: &str,
-        at: chrono::DateTime<chrono::Utc>,
+        at: jiff::Timestamp,
     ) -> crate::http_transaction::HttpTransaction {
         let mut tx =
             crate::test_helpers::make_test_transaction_with_response(200, &[("set-cookie", line)]);
@@ -2201,17 +2191,17 @@ mod tests {
         #[case] plain_path: &str,
         #[case] plain_stored: bool,
     ) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             set_cookie_tx(
                 "http://example.com/",
                 &format!("a=plain; Path={plain_path}"),
-                ts - chrono::Duration::seconds(1),
+                ts - jiff::SignedDuration::from_secs(1),
             ),
             set_cookie_tx(
                 "https://example.com/",
                 &format!("a=sec; Secure; Path={secure_path}"),
-                ts - chrono::Duration::seconds(2),
+                ts - jiff::SignedDuration::from_secs(2),
             ),
         ]);
         let store = build_cookie_store(&history, ts);
@@ -2223,20 +2213,20 @@ mod tests {
     /// about a connection that is not secure.
     #[test]
     fn a_plain_cookie_over_https_replaces_a_secure_one() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             carrying(
                 set_cookie_tx(
                     "https://example.com/",
                     "a=plain; Path=/",
-                    ts - chrono::Duration::seconds(1),
+                    ts - jiff::SignedDuration::from_secs(1),
                 ),
                 "a=sec",
             ),
             set_cookie_tx(
                 "https://example.com/",
                 "a=sec; Secure; Path=/",
-                ts - chrono::Duration::seconds(2),
+                ts - jiff::SignedDuration::from_secs(2),
             ),
         ]);
         let store = build_cookie_store(&history, ts);
@@ -2250,20 +2240,20 @@ mod tests {
     /// cookies, and the second does not replace the first.
     #[test]
     fn the_host_only_flag_is_part_of_the_key() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             carrying(
                 set_cookie_tx(
                     "https://example.com/",
                     "a=2; Domain=example.com; Path=/",
-                    ts - chrono::Duration::seconds(1),
+                    ts - jiff::SignedDuration::from_secs(1),
                 ),
                 "a=1",
             ),
             set_cookie_tx(
                 "https://example.com/",
                 "a=1; Path=/",
-                ts - chrono::Duration::seconds(2),
+                ts - jiff::SignedDuration::from_secs(2),
             ),
         ]);
         let mut values: Vec<_> = build_cookie_store(&history, ts)
@@ -2304,16 +2294,16 @@ mod tests {
         #[case] held_path: &str,
         #[case] held_value: &str,
     ) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let held = set_cookie_tx(
             "https://a.example.com/",
             &format!("k=1; Domain=example.com; Path={held_path}; Secure; {same_site}"),
-            ts - chrono::Duration::seconds(2),
+            ts - jiff::SignedDuration::from_secs(2),
         );
         let mut answer = set_cookie_tx(
             "https://b.example.com/x",
             "k=2; Domain=example.com; Path=/; Secure; SameSite=None",
-            ts - chrono::Duration::seconds(1),
+            ts - jiff::SignedDuration::from_secs(1),
         );
         answer.request.method = method.to_string();
         answer.timing.duration_ms = in_flight_s * 1000;
@@ -2345,8 +2335,8 @@ mod tests {
         #[case] third_cookie: Option<&str>,
         #[case] held: bool,
     ) {
-        let ts = chrono::Utc::now();
-        let at = |ms: i64| ts + chrono::Duration::milliseconds(ms);
+        let ts = jiff::Timestamp::now();
+        let at = |ms: i64| ts + jiff::SignedDuration::from_millis(ms);
         let mut first = set_cookie_tx("http://example.com/a", "r=1; Path=/", at(0));
         first.timing.duration_ms = 3;
         let mut second = set_cookie_tx("http://example.com/b", "r=2; Path=/", at(1));
@@ -2387,16 +2377,16 @@ mod tests {
         #[case] in_flight_s: u64,
         #[case] held_value: &str,
     ) {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let held = set_cookie_tx(
             "https://api.example.com/",
             &format!("k=1; Domain=example.com; Path=/; Secure; {same_site}"),
-            ts - chrono::Duration::seconds(2),
+            ts - jiff::SignedDuration::from_secs(2),
         );
         let mut answer = set_cookie_tx(
             "https://api.example.com/x",
             &format!("k=2; Domain=example.com; Path=/; Secure; {same_site}"),
-            ts - chrono::Duration::seconds(1),
+            ts - jiff::SignedDuration::from_secs(1),
         );
         answer.request.method = "OPTIONS".to_string();
         answer.timing.duration_ms = in_flight_s * 1000;
@@ -2442,8 +2432,8 @@ mod tests {
         #[case] replacement_same_site: &str,
         #[case] stored: &str,
     ) {
-        let ts = chrono::Utc::now();
-        let at = |ms: i64| ts + chrono::Duration::milliseconds(ms);
+        let ts = jiff::Timestamp::now();
+        let at = |ms: i64| ts + jiff::SignedDuration::from_millis(ms);
         let held = set_cookie_tx(
             "https://a.example.com/",
             "k=1; Domain=example.com; Path=/; Secure; SameSite=None",
@@ -2482,17 +2472,17 @@ mod tests {
     /// plain cookie its answer sets is stored.
     #[test]
     fn a_secure_cookie_withheld_over_http_is_no_evidence() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             set_cookie_tx(
                 "http://b.example.com/x",
                 "m=1; Path=/",
-                ts - chrono::Duration::seconds(1),
+                ts - jiff::SignedDuration::from_secs(1),
             ),
             set_cookie_tx(
                 "https://a.example.com/",
                 "k=1; Domain=example.com; Path=/; Secure; SameSite=None",
-                ts - chrono::Duration::seconds(2),
+                ts - jiff::SignedDuration::from_secs(2),
             ),
         ]);
         let mut names: Vec<_> = build_cookie_store(&history, ts)
@@ -2505,7 +2495,7 @@ mod tests {
 
     #[test]
     fn samesite_values_parsed() {
-        let ts = chrono::Utc::now();
+        let ts = jiff::Timestamp::now();
         let c_strict =
             parse_set_cookie("x=1; SameSite=Strict", "https://a/", &no_headers(), ts).unwrap();
         assert_eq!(c_strict.same_site, SameSite::Strict);

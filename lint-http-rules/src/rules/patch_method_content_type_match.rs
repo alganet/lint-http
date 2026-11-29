@@ -390,7 +390,7 @@ mod tests {
             &[("accept-patch", "application/json-patch+json")],
         );
         prev.request.uri = tx.request.uri.clone();
-        prev.timestamp = tx.timestamp - chrono::Duration::seconds(1);
+        prev.timestamp = tx.timestamp - jiff::SignedDuration::from_secs(1);
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,
@@ -432,7 +432,7 @@ mod tests {
                     None => crate::test_helpers::make_test_transaction(),
                 };
                 prev.request.uri = tx.request.uri.clone();
-                prev.timestamp = tx.timestamp - chrono::Duration::seconds(age as i64 + 1);
+                prev.timestamp = tx.timestamp - jiff::SignedDuration::from_secs(age as i64 + 1);
                 if let Some(lines) = lines {
                     let mut resp_headers = HeaderMap::new();
                     for line in *lines {

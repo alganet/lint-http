@@ -170,8 +170,7 @@ impl Rule for NoStoreEnforced {
             let mut no_store_etags: HashSet<String> = HashSet::new();
             // Last-Modified is compared both as written and as a timestamp, so
             // the parse is done once here rather than per candidate below.
-            let mut no_store_lastmod: HashMap<String, chrono::DateTime<chrono::Utc>> =
-                HashMap::new();
+            let mut no_store_lastmod: HashMap<String, jiff::Timestamp> = HashMap::new();
             // The validators an exchange the client was allowed to store handed
             // over. Everything in here leaves the sets above at the end.
             let mut storable_etags: HashSet<String> = HashSet::new();
@@ -180,7 +179,7 @@ impl Rule for NoStoreEnforced {
             // both spellings and instants: a licensed `...07:28:00 GMT` beside
             // a `no-store` `...07:28:00 UTC` is one time, and subtracting only
             // the string would leave the other key standing.
-            let mut storable_instants: HashSet<chrono::DateTime<chrono::Utc>> = HashSet::new();
+            let mut storable_instants: HashSet<jiff::Timestamp> = HashSet::new();
 
             for (prev_tx, resp) in history.responses() {
                 let stored = !crate::helpers::stored_response::no_store_forbids_every_cache(
@@ -337,14 +336,13 @@ static REGISTRATION: &dyn crate::rules::Rule = &NoStoreEnforced;
 mod tests {
     use super::*;
     use crate::test_helpers::make_test_transaction_with_response;
-    use chrono::Utc;
 
     /// Helper creating a previous transaction for the given resource and
     /// cache-control headers.  The response will carry the supplied headers.
     fn make_prev(
         cc_headers: &[(&str, &str)],
         validators: &[(&str, &str)],
-        ts: chrono::DateTime<chrono::Utc>,
+        ts: jiff::Timestamp,
     ) -> crate::http_transaction::HttpTransaction {
         let mut prev = make_test_transaction_with_response(200, cc_headers);
         prev.request.method = "GET".to_string();
@@ -392,7 +390,7 @@ mod tests {
         let mut prev = crate::test_helpers::make_test_transaction_with_response(200, &headers);
         prev.request.method = "GET".to_string();
         let mut tx = crate::test_helpers::make_test_transaction();
-        tx.timestamp = prev.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(5);
         tx.request.method = "GET".to_string();
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
             ("range", "bytes=0-9"),
@@ -432,7 +430,7 @@ mod tests {
                 crate::test_helpers::make_headers_from_pairs(&[("cache-control", cc)]);
         }
         let mut tx = crate::test_helpers::make_test_transaction();
-        tx.timestamp = prev.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = prev.timestamp + jiff::SignedDuration::from_secs(5);
         tx.request.method = "GET".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
@@ -461,7 +459,7 @@ mod tests {
         );
         redirect.request.method = "GET".to_string();
         let mut tx = crate::test_helpers::make_test_transaction();
-        tx.timestamp = redirect.timestamp + chrono::Duration::seconds(5);
+        tx.timestamp = redirect.timestamp + jiff::SignedDuration::from_secs(5);
         tx.request.method = "GET".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
@@ -482,7 +480,7 @@ mod tests {
     #[test]
     fn every_tag_from_a_no_store_response_is_reported() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         // Two prior responses, because one response carries one `ETag`: the
         // client held two validators only by storing two responses it was told
         // not to store, and each is its own piece of evidence.
@@ -490,13 +488,13 @@ mod tests {
         let second = make_prev(
             &[("cache-control", "no-store")],
             &[("etag", "\"b\"")],
-            ts + chrono::Duration::seconds(1),
+            ts + jiff::SignedDuration::from_secs(1),
         );
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.method = "GET".to_string();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = ts + chrono::Duration::seconds(5);
+        tx.timestamp = ts + jiff::SignedDuration::from_secs(5);
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\", \"b\"")]);
         let found = crate::test_helpers::run_rule_all(
@@ -529,7 +527,7 @@ mod tests {
     #[test]
     fn no_violation_if_history_has_no_store_but_request_not_conditional() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(&[("cache-control", "no-store")], &[("etag", "\"a\"")], ts);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -547,7 +545,7 @@ mod tests {
     #[test]
     fn violation_on_if_none_match_matching_no_store() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(&[("cache-control", "no-store")], &[("etag", "\"a\"")], ts);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -593,7 +591,7 @@ mod tests {
         #[case] expect_violation: bool,
     ) {
         let rule = NoStoreEnforced;
-        let base = Utc::now();
+        let base = jiff::Timestamp::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(
             cache_controls
                 .iter()
@@ -602,7 +600,7 @@ mod tests {
                     make_prev(
                         &[("cache-control", cc)],
                         &[("etag", value)],
-                        base - chrono::Duration::seconds(i as i64),
+                        base - jiff::SignedDuration::from_secs(i as i64),
                     )
                 })
                 .collect(),
@@ -625,7 +623,7 @@ mod tests {
     fn a_last_modified_a_storable_response_offered_is_not_evidence_either() {
         let rule = NoStoreEnforced;
         // Answers that had ended before the request judged left.
-        let base = Utc::now() - chrono::Duration::seconds(10);
+        let base = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(10);
         let date = "Wed, 21 Oct 2015 07:28:00 GMT";
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]);
 
@@ -644,7 +642,7 @@ mod tests {
             make_prev(
                 &[("cache-control", "max-age=60")],
                 &[("last-modified", date)],
-                base - chrono::Duration::seconds(1),
+                base - jiff::SignedDuration::from_secs(1),
             ),
         ]);
         assert!(crate::test_helpers::run_rule(&rule, &tx, &licensed, &cfg).is_none());
@@ -664,7 +662,7 @@ mod tests {
     #[test]
     fn a_request_that_forbade_storing_taints_the_tag_its_response_offered() {
         let rule = NoStoreEnforced;
-        let mut prev = make_prev(&[], &[("etag", "\"a\"")], Utc::now());
+        let mut prev = make_prev(&[], &[("etag", "\"a\"")], jiff::Timestamp::now());
         prev.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("cache-control", "no-store")]);
         let mut tx = crate::test_helpers::make_test_transaction();
@@ -688,7 +686,7 @@ mod tests {
         // a weak validator in history should match a strong one in request and
         // vice versa; normalization makes sure the rule doesn't miss this.
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(&[("cache-control", "no-store")], &[("etag", "W/\"a\"")], ts);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -708,7 +706,7 @@ mod tests {
     #[test]
     fn violation_on_if_modified_since_matching_no_store() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(
             &[("cache-control", "no-store")],
             &[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")],
@@ -735,7 +733,7 @@ mod tests {
     #[test]
     fn non_matching_validator_not_flagged() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(&[("cache-control", "no-store")], &[("etag", "\"a\"")], ts);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -758,12 +756,12 @@ mod tests {
         // non-no-store response, it should no longer be considered
         // prohibited even if an earlier entry had it with no-store.
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev1 = make_prev(&[("cache-control", "no-store")], &[("etag", "\"a\"")], ts);
         let prev2 = make_prev(
             &[("cache-control", "max-age=60")],
             &[("etag", "\"a\"")],
-            ts + chrono::Duration::seconds(1),
+            ts + jiff::SignedDuration::from_secs(1),
         );
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -785,7 +783,7 @@ mod tests {
     fn later_non_no_store_supersedes_last_modified() {
         // same as above but for Last-Modified
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let lm = "Wed, 21 Oct 2015 07:28:00 GMT";
         let prev1 = make_prev(
             &[("cache-control", "no-store")],
@@ -795,7 +793,7 @@ mod tests {
         let prev2 = make_prev(
             &[("cache-control", "max-age=60")],
             &[("last-modified", lm)],
-            ts + chrono::Duration::seconds(1),
+            ts + jiff::SignedDuration::from_secs(1),
         );
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -816,7 +814,7 @@ mod tests {
     #[test]
     fn multiple_if_none_match_values() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(&[("cache-control", "no-store")], &[("etag", "\"a\"")], ts);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -837,7 +835,7 @@ mod tests {
     #[test]
     fn multiple_header_fields_for_if_none_match() {
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(&[("cache-control", "no-store")], &[("etag", "\"a\"")], ts);
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
@@ -860,7 +858,7 @@ mod tests {
     fn last_modified_date_string_inequality() {
         // If dates parse to same instant but differ in formatting we still want a violation.
         let rule = NoStoreEnforced;
-        let ts = Utc::now();
+        let ts = jiff::Timestamp::now();
         let prev = make_prev(
             &[("cache-control", "no-store")],
             &[("last-modified", "Sun, 06 Nov 1994 08:49:37 GMT")],
@@ -912,7 +910,7 @@ mod tests {
         tx.request
             .headers
             .insert("if-none-match", value("\"caf", "\""));
-        tx.timestamp = stored.timestamp + chrono::Duration::seconds(10);
+        tx.timestamp = stored.timestamp + jiff::SignedDuration::from_secs(10);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![stored]);
         let found = crate::test_helpers::run_rule_all(

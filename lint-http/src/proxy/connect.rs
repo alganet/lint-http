@@ -68,7 +68,7 @@ fn record_refused_handshake(shared: &Shared, connection_id: uuid::Uuid, error: &
         return;
     };
     let event = crate::protocol_event::ProtocolEvent {
-        timestamp: chrono::Utc::now(),
+        timestamp: jiff::Timestamp::now(),
         connection_id,
         kind: crate::protocol_event::ProtocolEventKind::TlsHandshakeRefused {
             reason: tls.to_string(),

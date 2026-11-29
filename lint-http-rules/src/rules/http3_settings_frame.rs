@@ -216,20 +216,17 @@ mod tests {
     use super::*;
     use crate::protocol_event::MessageDirection;
     use crate::protocol_event::{ProtocolEvent, ProtocolEventHistory, ProtocolEventKind};
-    use chrono::{DateTime, Utc};
     use uuid::Uuid;
 
     fn make_config() -> crate::config::Config {
         crate::test_helpers::make_test_config_with_enabled_rules(&["http3_settings_frame"])
     }
 
-    fn base_ts() -> DateTime<Utc> {
-        chrono::DateTime::parse_from_rfc3339("2025-01-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn base_ts() -> jiff::Timestamp {
+        "2025-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
-    fn make_event_at(conn: Uuid, kind: ProtocolEventKind, ts: DateTime<Utc>) -> ProtocolEvent {
+    fn make_event_at(conn: Uuid, kind: ProtocolEventKind, ts: jiff::Timestamp) -> ProtocolEvent {
         ProtocolEvent {
             timestamp: ts,
             connection_id: conn,
@@ -406,7 +403,7 @@ mod tests {
         let opened = make_event_at(
             conn,
             ProtocolEventKind::H3StreamOpened { stream_id: 0 },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let closed = make_event_at(conn, ProtocolEventKind::H3StreamClosed { stream_id: 0 }, t);
         let history = ProtocolEventHistory::new(vec![opened, closed]);
@@ -424,7 +421,7 @@ mod tests {
         let opened = make_event_at(
             conn,
             ProtocolEventKind::H3StreamOpened { stream_id: 0 },
-            t + chrono::Duration::seconds(2),
+            t + jiff::SignedDuration::from_secs(2),
         );
         let prev_settings = make_event_at(
             conn,
@@ -432,7 +429,7 @@ mod tests {
                 settings: vec![(0x06, 4096)],
                 direction: MessageDirection::Client,
             },
-            t + chrono::Duration::seconds(1),
+            t + jiff::SignedDuration::from_secs(1),
         );
         let transport = make_event_at(
             conn,

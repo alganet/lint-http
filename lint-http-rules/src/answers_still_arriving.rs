@@ -97,7 +97,7 @@ enum Timing {
     InFlight,
 }
 
-fn exchange(e: Exchange, stamp: chrono::DateTime<chrono::Utc>, took_ms: u64) -> HttpTransaction {
+fn exchange(e: Exchange, stamp: jiff::Timestamp, took_ms: u64) -> HttpTransaction {
     let (method, status, request, response, second_client) = e;
     let mut tx = crate::test_helpers::make_test_transaction_with_response(status, response);
     tx.request.method = method.to_string();
@@ -177,8 +177,8 @@ fn an_answer_still_arriving_is_no_evidence_against_the_client(
         .copied()
         .find(|r| r.id() == rule)
         .expect("a rule by that id");
-    let base = chrono::Utc::now();
-    let s = |seconds: i64| base + chrono::Duration::seconds(seconds);
+    let base = jiff::Timestamp::now();
+    let s = |seconds: i64| base + jiff::SignedDuration::from_secs(seconds);
     // The judged request leaves at `base` and is recorded two seconds later;
     // the answer's request leaves five seconds before it.
     let judged = exchange(judged, s(2), 2_000);
@@ -234,8 +234,8 @@ fn what_it_certainly_had_still_holds_it(
         .copied()
         .find(|r| r.id() == rule)
         .expect("a rule by that id");
-    let base = chrono::Utc::now();
-    let s = |seconds: i64| base + chrono::Duration::seconds(seconds);
+    let base = jiff::Timestamp::now();
+    let s = |seconds: i64| base + jiff::SignedDuration::from_secs(seconds);
     let judged = exchange(judged, s(2), 2_000);
     let newer = match timing {
         Timing::Ended => exchange(answer, s(-1), 4_000),

@@ -30,6 +30,7 @@ pub mod protocol_event;
 pub mod protocol_event_store;
 pub mod serde_helpers;
 pub mod state;
+pub mod time;
 pub mod transaction_history;
 
 // Shared test fixtures. Compiled for this crate's own tests and, via the

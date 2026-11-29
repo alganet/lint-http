@@ -589,7 +589,7 @@ mod tests {
 
         let event_store = crate::protocol_event_store::ProtocolEventStore::new(300, 100);
         let event = crate::protocol_event::ProtocolEvent {
-            timestamp: chrono::Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: uuid::Uuid::new_v4(),
             kind: crate::protocol_event::ProtocolEventKind::H3StreamOpened { stream_id: 0 },
         };
@@ -672,9 +672,7 @@ mod tests {
                 200,
                 &[("expires", "Friday, 26-Sep-70 10:00:00 GMT")],
             );
-            tx.timestamp = chrono::DateTime::parse_from_rfc3339(stamped)
-                .unwrap()
-                .with_timezone(&chrono::Utc);
+            tx.timestamp = stamped.parse::<jiff::Timestamp>().unwrap();
             lint_transaction(&tx, &cfg, &state)
                 .into_iter()
                 .map(|v| v.violation)

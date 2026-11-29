@@ -260,7 +260,7 @@ mod tests {
 
         let connection_id = uuid::Uuid::new_v4();
         let pe = ProtocolEvent {
-            timestamp: chrono::Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id,
             kind: crate::protocol_event::ProtocolEventKind::H3SettingsReceived {
                 settings: Default::default(),
@@ -301,7 +301,7 @@ mod tests {
                 .await?;
 
         let pe = ProtocolEvent {
-            timestamp: chrono::Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id: uuid::Uuid::new_v4(),
             kind: crate::protocol_event::ProtocolEventKind::WebSocketFrame {
                 session_id: uuid::Uuid::new_v4(),
@@ -335,7 +335,7 @@ mod tests {
 
         let connection_id = uuid::Uuid::new_v4();
         let pe = ProtocolEvent {
-            timestamp: chrono::Utc::now(),
+            timestamp: jiff::Timestamp::now(),
             connection_id,
             kind: crate::protocol_event::ProtocolEventKind::WebSocketFrame {
                 session_id: uuid::Uuid::new_v4(),

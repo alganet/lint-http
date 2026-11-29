@@ -438,10 +438,10 @@ mod tests {
     /// of that request is written yet.
     #[test]
     fn a_state_sent_on_a_request_still_in_flight_was_sent() {
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         let stamped = |uri: &str, left: i64, answered: i64| {
             let mut tx = make_tx(uri);
-            tx.timestamp = at + chrono::Duration::seconds(answered);
+            tx.timestamp = at + jiff::SignedDuration::from_secs(answered);
             tx.timing.duration_ms = u64::try_from((answered - left) * 1000).unwrap();
             tx
         };
