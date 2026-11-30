@@ -30,7 +30,7 @@ pub const FETCH_4_11: SpecRef = SpecRef {
 /// What a failed check costs the document: an opaque entry.
 pub const RESOURCE_TIMING_3_5_1: SpecRef = SpecRef {
     spec: "Resource Timing",
-    section: Some("3.5.1"),
+    section: Some("3.6.1"),
     url: "https://www.w3.org/TR/resource-timing/#sec-cross-origin-resources",
     note: "a cross-origin resource failing the timing allow check is an opaque entry, its timing attributes zero",
 };
@@ -66,7 +66,7 @@ defects! {
     /// instead.
     ///
     // cite(Fetch § 4.11): "If values contains the result of serializing a request origin with request, then return success."
-    // cite(Resource Timing § 3.5.1): "If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry."
+    // cite(Resource Timing § 3.6.1): "If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry."
     TIMING_ALLOW_ORIGIN_CONFLICTING = {
         id: "timing_allow_origin_conflicting",
         title: "A Timing-Allow-Origin member is an origin no request origin's serialization equals",

@@ -63,7 +63,7 @@ static DECLARED: &[&ViolationDef] = &[
 /// exactly these, so the docs and the citations cannot name different text.
 const RESOURCE_TIMING_3_5_2: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "Resource Timing",
-    section: Some("3.5.2"),
+    section: Some("3.6.2"),
     url: "https://www.w3.org/TR/resource-timing/#sec-timing-allow-origin",
     note: "`Timing-Allow-Origin` response header and its ABNF",
 };
@@ -196,7 +196,7 @@ impl Rule for TimingAllowOriginValid {
         let findings = || -> Vec<Violation> {
             // The header is server-sent: it rides responses, so only the response side is
             // inspected.
-            // cite(Resource Timing § 3.5.2): "Server-side applications may return the Timing-Allow-Origin HTTP response header to allow the User Agent to fully expose, to the document origin(s) specified, the values of attributes that would have been zero due to those cross-origin restrictions."
+            // cite(Resource Timing § 3.6.2): "Server-side applications may return the Timing-Allow-Origin HTTP response header to allow the User Agent to fully expose, to the document origin(s) specified, the values of attributes that would have been zero due to those cross-origin restrictions."
             let Some(resp) = tx.response.as_ref() else {
                 return Vec::new();
             };
@@ -211,8 +211,8 @@ impl Rule for TimingAllowOriginValid {
             // the case-sensitive `null` or a serialized origin, and all three are
             // inside visible US-ASCII -- so an octet above it is a member deriving
             // from none of them, which the origin finding below already says.
-            // cite(Resource Timing § 3.5.2): "The sender MAY generate multiple Timing-Allow-Origin header fields."
-            // cite(Resource Timing § 3.5.2): "The recipient MAY combine multiple Timing-Allow-Origin header fields by appending each subsequent field value to the combined field value in order, separated by a comma."
+            // cite(Resource Timing § 3.6.2): "The sender MAY generate multiple Timing-Allow-Origin header fields."
+            // cite(Resource Timing § 3.6.2): "The recipient MAY combine multiple Timing-Allow-Origin header fields by appending each subsequent field value to the combined field value in order, separated by a comma."
             let Some(value) = crate::helpers::headers::combined_field_value_as_written(
                 &resp.headers,
                 "timing-allow-origin",
@@ -232,7 +232,7 @@ impl Rule for TimingAllowOriginValid {
             // party's requirement, and the one that erases the evidence for this
             // one. No member admits a `quoted-string`, so the naive cut at every
             // comma is the right one.
-            // cite(Resource Timing § 3.5.2): "The header’s value is represented by the following ABNF [RFC5234] (using List Extension, [RFC9110]):"
+            // cite(Resource Timing § 3.6.2): "The header’s value is represented by the following ABNF [RFC5234] (using List Extension, [RFC9110]):"
             // cite(RFC 9110 § 5.6.1.1): "1#element => element *( OWS "," OWS element )"
             // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
             for m in crate::helpers::list::sender_list_members(&value) {
@@ -283,7 +283,7 @@ impl Rule for TimingAllowOriginValid {
                 // A `*` inside the host survives serializing, and so equals only
                 // an origin whose host is literally that.
                 // cite(Fetch § 4.11): "If values contains the result of serializing a request origin with request, then return success."
-                // cite(Resource Timing § 3.5.1): "If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry."
+                // cite(Resource Timing § 3.6.1): "If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry."
                 if let Some(message) = unmatched_member(m) {
                     out.push(ctx.report_with(&TIMING_ALLOW_ORIGIN_CONFLICTING, message));
                 }

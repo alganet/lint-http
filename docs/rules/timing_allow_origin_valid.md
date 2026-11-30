@@ -36,7 +36,7 @@ origin.
 
 ## Specifications
 
-- [Resource Timing §3.5.2](https://www.w3.org/TR/resource-timing/#sec-timing-allow-origin): `Timing-Allow-Origin` response header and its ABNF
+- [Resource Timing §3.6.2](https://www.w3.org/TR/resource-timing/#sec-timing-allow-origin): `Timing-Allow-Origin` response header and its ABNF
 - [Fetch §3.2](https://fetch.spec.whatwg.org/#origin-header): The `Origin` request header — where a fetch originates from, sent for CORS fetches and for any request whose method is neither GET nor HEAD; its value is `origin-or-null`, one `serialized-origin` or the case-sensitive `null`, which supplants RFC 6454's `origin-list-or-null`
 - [RFC 6454 §7.1](https://www.rfc-editor.org/rfc/rfc6454.html#section-7.1): Origin header field syntax — `origin-list-or-null` is the literal `null` or a list of `serialized-origin`, and a `serialized-origin` is a scheme, `://`, a host and an optional port, with no path component
 - [URL §4.1](https://url.spec.whatwg.org/#url-representation): URL representation — a URL's port is null or a 16-bit unsigned integer, which bounds the digits a serialized origin's port may hold
@@ -45,7 +45,7 @@ origin.
 - [RFC 3986 §3.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.1): Scheme — `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`, the name before the first colon
 - [RFC 3986 §2](https://www.rfc-editor.org/rfc/rfc3986.html#section-2): Characters — the limited set a URI is composed from, every other octet being percent-encoded before the reference is formed
 - [Fetch §4.11](https://fetch.spec.whatwg.org/#concept-tao-check): TAO check — success when the field's values contain `*` or the result of serializing the request origin
-- [Resource Timing §3.5.1](https://www.w3.org/TR/resource-timing/#sec-cross-origin-resources): a cross-origin resource failing the timing allow check is an opaque entry, its timing attributes zero
+- [Resource Timing §3.6.1](https://www.w3.org/TR/resource-timing/#sec-cross-origin-resources): a cross-origin resource failing the timing allow check is an opaque entry, its timing attributes zero
 
 ## Configuration
 

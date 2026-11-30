@@ -19,7 +19,7 @@ _Written where it is reported: this defect's message names the value that caused
 ## Specifications
 
 - [Fetch §4.11](https://fetch.spec.whatwg.org/#concept-tao-check): TAO check — success when the field's values contain `*` or the result of serializing the request origin
-- [Resource Timing §3.5.1](https://www.w3.org/TR/resource-timing/#sec-cross-origin-resources): a cross-origin resource failing the timing allow check is an opaque entry, its timing attributes zero
+- [Resource Timing §3.6.1](https://www.w3.org/TR/resource-timing/#sec-cross-origin-resources): a cross-origin resource failing the timing allow check is an opaque entry, its timing attributes zero
 
 ## Configuration
 

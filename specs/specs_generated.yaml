@@ -2193,7 +2193,7 @@ sources:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 296
   - label: timing_allow_origin_valid (2)
-    section: § 3.5.1
+    section: § 3.6.1
     snippet: If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry.
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
@@ -2201,25 +2201,25 @@ sources:
     - file: lint-http-rules/src/violations/timing_allow_origin.rs
       line: 69
   - label: timing_allow_origin_valid (3)
-    section: § 3.5.2
+    section: § 3.6.2
     snippet: Server-side applications may return the Timing-Allow-Origin HTTP response header to allow the User Agent to fully expose, to the document origin(s) specified, the values of attributes that would have been zero due to those cross-origin restrictions.
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 199
   - label: timing_allow_origin_valid (4)
-    section: § 3.5.2
+    section: § 3.6.2
     snippet: 'The header’s value is represented by the following ABNF [RFC5234] (using List Extension, [RFC9110]):'
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 235
   - label: timing_allow_origin_valid (5)
-    section: § 3.5.2
+    section: § 3.6.2
     snippet: The recipient MAY combine multiple Timing-Allow-Origin header fields by appending each subsequent field value to the combined field value in order, separated by a comma.
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 215
   - label: timing_allow_origin_valid (6)
-    section: § 3.5.2
+    section: § 3.6.2
     snippet: The sender MAY generate multiple Timing-Allow-Origin header fields.
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
