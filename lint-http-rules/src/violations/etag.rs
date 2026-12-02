@@ -183,17 +183,23 @@ defects! {
     /// mistake, and a sender reading that finding would go looking for a
     /// missing quote instead of a wildcard that this field has no place for.
     ///
-    /// `warn`, and no strength: § 8.8.3 says what an entity tag consists of and
-    /// states no keyword. The response is delivered, and what is lost is a tag
-    /// a client could make a conditional request from.
+    /// `error`, and `Grammar`, with [`ETAG_DELIMITER_MISSING`]: `*` derives
+    /// from no `opaque-tag`, which opens and closes on DQUOTE, so the value is
+    /// the same failed production the unquoted tag is, named for the mistake
+    /// that wrote it. A separate id says which mistake; it does not make the
+    /// value any less outside the grammar, and RFC 9110 § 2.2's sender MUST
+    /// NOT reaches it as it reaches its sibling. What is lost is a tag a
+    /// client could make a conditional request from.
     ///
     // cite(RFC 9110 § 8.8.3): "An entity tag consists of an opaque quoted string, possibly prefixed by a weakness indicator."
+    // cite(RFC 9110 § 8.8.3, label: a wildcard is no opaque-tag): "opaque-tag = DQUOTE *etagc DQUOTE"
     ETAG_WILDCARD_FORBIDDEN = {
         id: "etag_wildcard_forbidden",
         title: "An ETag carries the wildcard the conditional fields take",
         message: "ETag header value '*' is invalid for responses; ETag must be an entity-tag",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_9110_8_8_3],
+        strength: Strength::Grammar,
     }
 
     /// One strong entity tag on two responses for the same resource whose

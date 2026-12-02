@@ -2489,7 +2489,8 @@ severity = "error"
 
 [violations.etag_wildcard_forbidden]
 # An ETag carries the wildcard the conditional fields take
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.event_stream_charset_forbidden]
 # An event stream is labelled with a charset other than utf-8
@@ -3366,7 +3367,8 @@ severity = "warn"
 
 [violations.preference_applied_parameter_forbidden]
 # A Preference-Applied member carries a parameter its grammar has none of
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.preference_applied_unsolicited]
 # A Preference-Applied names a preference nobody asked for

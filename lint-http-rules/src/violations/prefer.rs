@@ -163,17 +163,22 @@ defects! {
     /// The search for the `;` is quote-aware, because a `;` inside the `word`'s
     /// quoted-string is `qdtext` and not a parameter.
     ///
-    /// `warn`, and no strength: § 3 states the field's syntax and no keyword.
-    /// The member still names its preference, so the client still learns it
-    /// was applied, and the parameters are text the field has no place for.
+    /// `error`, and `Grammar`, with [`PREFERENCE_APPLIED_VALUE_EMPTY`]: the
+    /// member derives from no `applied-pref`, which ends at its `word`, so
+    /// RFC 9110 § 2.2's sender MUST NOT reaches the parameter as it reaches
+    /// an empty field. § 3's sentence states no keyword of its own; the
+    /// production it describes is the requirement. The member still names
+    /// its preference, so the client still learns it was applied.
     ///
     // cite(RFC 7240 § 3): "The syntax of the Preference-Applied header differs from that of the Prefer header in that parameters are not included."
+    // cite(RFC 7240 § 3, label: an applied preference has no parameters): "applied-pref = token [ BWS "=" BWS word ]"
     PREFERENCE_APPLIED_PARAMETER_FORBIDDEN = {
         id: "preference_applied_parameter_forbidden",
         title: "A Preference-Applied member carries a parameter its grammar has none of",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_7240_3],
+        strength: Strength::Grammar,
     }
 
     /// A `Preference-Applied` naming a preference the request's `Prefer` did
