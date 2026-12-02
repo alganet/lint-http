@@ -90,11 +90,12 @@ struct GlobalArgs {
     verbose: bool,
     /// Show one entry per defect with a count and the targets it happened on,
     /// instead of one entry per transaction. A closing report already does
-    /// this when its findings span more than one origin.
+    /// this when its findings span more than one origin or a defect recurs on
+    /// more than one transaction.
     #[arg(long, global = true, conflicts_with = "no_group")]
     group: bool,
-    /// Keep one entry per transaction, even in a closing report whose
-    /// findings span more than one origin.
+    /// Keep one entry per transaction, even in a closing report that would
+    /// group.
     #[arg(long, global = true)]
     no_group: bool,
 }
@@ -1693,19 +1694,24 @@ struct RenderOpts {
 
 /// Whether a report collapses findings that read identically into one entry.
 ///
-/// **A report across several origins is grouped unless asked not to be.**
-/// Read one block per transaction, a crawl of thirty sites repeats each
-/// defect once per request, and the reader is left to do the counting
-/// `--group` does. A report about one origin reads better in capture order,
-/// where the order is the session. The live lines of a session stay one per
-/// finding whatever this says: they print before the session knows whether a
-/// second origin is coming, so only a closing report is decided by it.
+/// **A report across several origins is grouped unless asked not to be, and
+/// so is one whose defects repeat.** Read one block per transaction, a crawl
+/// of thirty sites repeats each defect once per request, and the reader is
+/// left to do the counting `--group` does. One origin is no different once a
+/// defect recurs: a mirror of six local files printed 31 findings in nine
+/// blocks, every one a repeat of five defects, and a test suite under `run`
+/// repeats them once per request it makes. A report about one origin where
+/// nothing repeats reads better in capture order, where the order is the
+/// session. The live lines of a session stay one per finding whatever this
+/// says: they print before the session knows whether a second origin or a
+/// repeat is coming, so only a closing report is decided by it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Grouping {
     /// `--no-group`, and what a test's plain options mean.
     #[default]
     Never,
-    /// Neither flag: grouped when the findings span more than one origin.
+    /// Neither flag: grouped when the findings span more than one origin or
+    /// a defect recurs on more than one transaction.
     Auto,
     /// `--group`.
     Always,
@@ -1731,9 +1737,26 @@ impl RenderOpts {
     }
 
     /// [`Self::collapse`] for a closing report, which also groups by default
-    /// when its findings span more than one origin.
+    /// when its findings span more than one origin or repeat a defect.
     fn collapse_report(&self, findings: &[FindingsBlock]) -> bool {
-        self.collapse() || (self.group == Grouping::Auto && spans_origins(findings))
+        self.collapse()
+            || (self.group == Grouping::Auto
+                && (spans_origins(findings) || self.repeats_a_defect(findings)))
+    }
+
+    /// Whether one defect, as a grouped row would name it, is drawn by two
+    /// blocks: the same key [`group_findings`] collapses on, so a report is
+    /// grouped by default exactly when grouping would fold two transactions
+    /// into one row. Two findings alike inside one block are not a repeat.
+    fn repeats_a_defect(&self, findings: &[FindingsBlock]) -> bool {
+        let mut first: std::collections::HashMap<(lint::Severity, &str, String), usize> =
+            std::collections::HashMap::new();
+        findings.iter().enumerate().any(|(at, block)| {
+            block.violations().iter().any(|v| {
+                let key = (v.severity, violation_name(v), self.collapse_key(v));
+                *first.entry(key).or_insert(at) != at
+            })
+        })
     }
 
     /// What a collapsed row shows of a finding beside its severity and entry,
@@ -4930,11 +4953,12 @@ enabled = false
     }
 
     /// Neither flag: a closing report groups once its transactions reached a
-    /// second origin, and keeps capture order while they all reached one.
-    /// `--no-group` keeps capture order either way. An origin-form target is
-    /// read with its `Host`, since the target alone names no host.
+    /// second origin or one defect is drawn by two of them, and keeps capture
+    /// order while they reached one origin and nothing repeats. `--no-group`
+    /// keeps capture order either way. An origin-form target is read with its
+    /// `Host`, since the target alone names no host.
     #[test]
-    fn a_report_across_origins_groups_by_default() -> anyhow::Result<()> {
+    fn a_report_across_origins_or_repeating_a_defect_groups_by_default() -> anyhow::Result<()> {
         let block = |uri: &str, host: &str| {
             let headers = lint_http_core::test_helpers::make_headers_from_pairs(&[("host", host)]);
             FindingsBlock::HttpTransaction(TransactionFindings {
@@ -4966,9 +4990,23 @@ enabled = false
             block("https://a.example/b", "a.example"),
         ];
         let two = vec![block("/a", "a.example"), block("/b", "b.example")];
-        assert!(!render_findings(&one, auto)?.contains("×2"));
+        // A tunnel is no second origin beside the requests it carried.
+        assert!(!spans_origins(&one));
+        assert!(spans_origins(&two));
         assert!(render_findings(&two, auto)?.contains("×2"));
         assert!(!render_findings(&two, never)?.contains("×2"));
+        // One origin, the same defect on three transactions: grouped too.
+        assert!(render_findings(&one, auto)?.contains("×3"));
+        assert!(!render_findings(&one, never)?.contains('×'));
+        // One origin, nothing repeated across transactions: capture order.
+        let mut distinct = vec![
+            block("https://a.example/a", "a.example"),
+            block("https://a.example/b", "a.example"),
+        ];
+        if let FindingsBlock::HttpTransaction(f) = &mut distinct[1] {
+            f.violations[0].message = "another defect entirely".to_string();
+        }
+        assert!(!render_findings(&distinct, auto)?.contains('×'));
         Ok(())
     }
 
