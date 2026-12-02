@@ -521,12 +521,13 @@ pub async fn run_proxied(
 /// **stdout**: stdout is the wrapped command's actual output — a body, a test
 /// runner's results — and a wrapper that swallowed it would not be one.
 ///
-/// Stderr is the exception, and it is discarded unless asked for. Two streams
-/// were competing for it: the child's, and the report, which is the thing the
-/// user ran this command to read. Since a report on stdout would corrupt the
-/// child's output, the report gets stderr and the child's goes to the void by
-/// default. `show_stderr` hands it back for the case where the wrapped command
-/// is itself what is being debugged; a shell redirect can then separate them.
+/// Stderr is shared. Two streams compete for it: the child's, and the report,
+/// which is the thing the user ran this command to read, and a report on
+/// stdout would corrupt the child's output. `run` lets the child's through
+/// (`show_stderr`), because it wraps any command and a test runner's progress
+/// and errors are written there; the report is printed after the child exits,
+/// so the two do not interleave. `--hide-child-stderr` gives the report stderr
+/// to itself, and a failed command's last lines are still shown.
 async fn spawn_child(
     program: &str,
     args: &[String],

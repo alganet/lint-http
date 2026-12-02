@@ -263,6 +263,11 @@ struct RunArgs {
     /// Print the environment a wrapped command would receive, and exit.
     #[arg(long)]
     print_env: bool,
+    /// Hide the command's stderr, which `run` lets through by default, so the
+    /// report has stderr to itself. When the command fails, the text report
+    /// ends with the last lines it wrote there.
+    #[arg(long, conflicts_with = "show_child_stderr")]
+    hide_child_stderr: bool,
     /// The command to run, and its arguments.
     #[arg(
         trailing_var_arg = true,
@@ -339,10 +344,10 @@ struct SessionArgs {
     /// Report every host, including third parties the target pulls in.
     #[arg(long, conflicts_with = "only_host")]
     all_hosts: bool,
-    /// Let the child's stderr through. Off by default, so the report has stderr
-    /// to itself — and because a browser writes a great deal of it, none of it
-    /// about the site being linted. When the command fails, the text report
-    /// ends with the last lines it wrote there either way.
+    /// Let the child's stderr through. `run` already does, and `use` hides it
+    /// by default, because a browser writes a great deal of it, none of it
+    /// about the site being linted. When the command fails and its stderr was
+    /// hidden, the text report ends with the last lines it wrote there.
     #[arg(long)]
     show_child_stderr: bool,
 }
@@ -2997,7 +3002,11 @@ async fn run_wrapped(args: RunArgs, global: &GlobalArgs) -> anyhow::Result<u8> {
         program,
         rest,
         global.captures_path(),
-        args.session.show_child_stderr,
+        // `run` wraps any command, and a test runner's progress and errors
+        // are on its stderr; hiding them is for `use`, whose browser fills it
+        // with noise. `--show-child-stderr` conflicts with the hiding flag, so
+        // this one reads both.
+        !args.hide_child_stderr,
     )
     .await?;
 
@@ -6804,6 +6813,41 @@ enabled = false
         assert!(
             !session.contains("--print-env"),
             "--print-env is not a session option"
+        );
+        assert!(
+            !session.contains("--hide-child-stderr"),
+            "--hide-child-stderr is run's alone"
+        );
+    }
+
+    /// `run` lets the wrapped command's stderr through unless told not to,
+    /// and the two flags that say otherwise cannot both be given.
+    #[test]
+    fn run_shows_the_childs_stderr_unless_hidden() {
+        let parse = |args: &[&str]| match Cli::try_parse_from(args).map(|cli| cli.command) {
+            Ok(Some(Command::Run(run))) => Ok(!run.hide_child_stderr),
+            Ok(_) => panic!("not run"),
+            Err(e) => Err(e.kind()),
+        };
+        assert_eq!(parse(&["lint-http", "run", "--", "true"]), Ok(true));
+        assert_eq!(
+            parse(&["lint-http", "run", "--show-child-stderr", "--", "true"]),
+            Ok(true)
+        );
+        assert_eq!(
+            parse(&["lint-http", "run", "--hide-child-stderr", "--", "true"]),
+            Ok(false)
+        );
+        assert_eq!(
+            parse(&[
+                "lint-http",
+                "run",
+                "--hide-child-stderr",
+                "--show-child-stderr",
+                "--",
+                "true"
+            ]),
+            Err(clap::error::ErrorKind::ArgumentConflict)
         );
     }
 
