@@ -156,19 +156,26 @@ defects! {
     /// is outside the set is percent-encoded before the URI is formed, whether
     /// it was a SPACE, a `<` or a control octet.
     ///
-    /// `warn`, and no strength, where the subject's other grammar entries are
-    /// `error` and `Grammar`: this one is shared by fields whose documents
-    /// take the URI grammar on different terms, so no one strength governs
-    /// every declarer, and moving it waits on reading each declarer's own
-    /// document rather than on this sentence.
+    /// `error`, and `Grammar`, with `uri_host_character_forbidden`. It
+    /// stood at `warn` while it was read as shared by fields that take the
+    /// URI grammar on different terms. Read declarer by declarer, every field
+    /// it is reported for holds a value its document hands to RFC 3986: by a
+    /// production in its own ABNF, by naming a URI reference as RFC 3986
+    /// defines it (a Reporting-Endpoints member, a Digest `domain`, a
+    /// problem's `type`), or, for `X-Forwarded-Host`, through RFC 7239
+    /// § 5.3's hand-off to `Host`'s ABNF. Each declarer already reports this subject's `Grammar` entries
+    /// on that footing, so RFC 9110 § 2.2's sender MUST NOT reaches this one
+    /// as it reaches them.
     ///
     // cite(RFC 3986 § 2): "A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols."
+    // cite(RFC 3986 § 2, label: the unreserved characters): "unreserved  = ALPHA / DIGIT / "-" / "." / "_" / "~""
     URI_CHARACTER_FORBIDDEN = {
         id: "uri_character_forbidden",
         title: "Value holds a character no URI is written with",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_2],
+        strength: Strength::Grammar,
     }
 
     /// A `%` with fewer than two characters after it, because the value ended.
@@ -308,19 +315,26 @@ defects! {
     /// *distinguishes* an IP literal, and they are the only place in the URI
     /// syntax where a square bracket is allowed.
     ///
-    /// `warn`, and no strength, where the subject's other grammar entries are
-    /// `error` and `Grammar`: this one is shared by fields whose documents
-    /// take the URI grammar on different terms, so no one strength governs
-    /// every declarer, and moving it waits on reading each declarer's own
-    /// document rather than on this sentence.
+    /// `error`, and `Grammar`, with `uri_host_character_forbidden`. It
+    /// stood at `warn` while it was read as shared by fields that take the
+    /// URI grammar on different terms. Read declarer by declarer, every field
+    /// it is reported for holds a value its document hands to RFC 3986: by a
+    /// production in its own ABNF, by naming a URI reference as RFC 3986
+    /// defines it (a Reporting-Endpoints member, a Digest `domain`, a
+    /// problem's `type`), or, for `X-Forwarded-Host`, through RFC 7239
+    /// § 5.3's hand-off to `Host`'s ABNF. Each declarer already reports this subject's `Grammar` entries
+    /// on that footing, so RFC 9110 § 2.2's sender MUST NOT reaches this one
+    /// as it reaches them.
     ///
     // cite(RFC 3986 § 3.2.2): "A host identified by an Internet Protocol literal address, version 6 [RFC3513] or later, is distinguished by enclosing the IP literal within square brackets ("[" and "]")."
+    // cite(RFC 3986 § 3.2.2, label: the brackets mark the literal): "IP-literal = "[" ( IPv6address / IPvFuture  ) "]""
     URI_HOST_IP_LITERAL_DELIMITER_MISSING = {
         id: "uri_host_ip_literal_delimiter_missing",
         title: "An IPv6 address is written without the brackets that mark it",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_3_2_2],
+        strength: Strength::Grammar,
     }
 
     /// A bracket somewhere other than around an IP literal — a closing one with
@@ -328,19 +342,26 @@ defects! {
     /// and a port by string concatenation. Told apart from the two above
     /// because this value is not trying to be a literal at all.
     ///
-    /// `warn`, and no strength, where the subject's other grammar entries are
-    /// `error` and `Grammar`: this one is shared by fields whose documents
-    /// take the URI grammar on different terms, so no one strength governs
-    /// every declarer, and moving it waits on reading each declarer's own
-    /// document rather than on this sentence.
+    /// `error`, and `Grammar`, with `uri_host_character_forbidden`. It
+    /// stood at `warn` while it was read as shared by fields that take the
+    /// URI grammar on different terms. Read declarer by declarer, every field
+    /// it is reported for holds a value its document hands to RFC 3986: by a
+    /// production in its own ABNF, by naming a URI reference as RFC 3986
+    /// defines it (a Reporting-Endpoints member, a Digest `domain`, a
+    /// problem's `type`), or, for `X-Forwarded-Host`, through RFC 7239
+    /// § 5.3's hand-off to `Host`'s ABNF. Each declarer already reports this subject's `Grammar` entries
+    /// on that footing, so RFC 9110 § 2.2's sender MUST NOT reaches this one
+    /// as it reaches them.
     ///
     // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+    // cite(RFC 3986 § 3.2.2, label: brackets enclose only a literal): "IP-literal = "[" ( IPv6address / IPvFuture  ) "]""
     URI_HOST_BRACKET_FORBIDDEN = {
         id: "uri_host_bracket_forbidden",
         title: "Host holds a square bracket outside an IP literal",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_3_2_2],
+        strength: Strength::Grammar,
     }
 
     /// A bracket past the authority — in the path, the query or the fragment,
@@ -358,23 +379,24 @@ defects! {
     /// browser sends as written because the URL Standard encodes neither
     /// bracket.
     ///
-    /// `warn`, and at its siblings' level for their reason. The sentence below
-    /// states no keyword; the requirement is RFC 9110 § 2.2's sender MUST NOT,
-    /// which § 4.1 carries onto the generic syntax's productions, and it
-    /// reaches a raw `{` (`uri_character_forbidden`) and a bracket inside the
-    /// host (`uri_host_bracket_forbidden`) by exactly the same route. Both
-    /// stand at `warn`. A bracket past the authority is no more broken than a
-    /// brace in the same place, so the three move together or not at all; the
-    /// productions it is read against are quoted where they are read, in
-    /// `helpers::uri`.
+    /// `error`, and `Grammar`, at its siblings' level for their reason. The
+    /// requirement is RFC 9110 § 2.2's sender MUST NOT, which § 4.1 carries
+    /// onto the generic syntax's productions, and it reaches a raw `{`
+    /// (`uri_character_forbidden`) and a bracket inside the host
+    /// (`uri_host_bracket_forbidden`) by exactly the same route. A bracket
+    /// past the authority is no more broken than a brace in the same place,
+    /// so the three move together; the productions it is read against are
+    /// quoted where they are read, in `helpers::uri`.
     ///
     // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+    // cite(RFC 3986 § 3.2.2, label: a bracket belongs to the host literal): "IP-literal = "[" ( IPv6address / IPvFuture  ) "]""
     URI_BRACKET_FORBIDDEN = {
         id: "uri_bracket_forbidden",
         title: "Path, query or fragment holds a square bracket",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_3_2_2],
+        strength: Strength::Grammar,
     }
 
     /// A `#` inside a fragment: `/next#a#b`, `<https://e.example/a#x#y>`.
@@ -389,18 +411,20 @@ defects! {
     /// `#` in a fragment unencoded; a URI parser built to RFC 3986 refuses
     /// the reference.
     ///
-    /// `warn`, with `uri_bracket_forbidden` and for its reason: a gen-delim
+    /// `error`, with `uri_bracket_forbidden` and for its reason: a gen-delim
     /// past the component that takes it, refused by RFC 9110 § 2.2's sender
     /// MUST NOT through § 4.1, as a raw `{` and a bracket in the path are. The
     /// production is quoted where it is read, in `helpers::uri`.
     ///
     // cite(RFC 3986 § 3.5): "A fragment identifier component is indicated by the presence of a number sign ("#") character and terminated by the end of the URI."
+    // cite(RFC 3986 § 3.5, label: a fragment lists no number sign): "fragment    = *( pchar / "/" / "?" )"
     URI_FRAGMENT_CHARACTER_FORBIDDEN = {
         id: "uri_fragment_character_forbidden",
         title: "A fragment holds a number sign of its own",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_3_5],
+        strength: Strength::Grammar,
     }
 
     /// A character no `reg-name` admits: not `unreserved`, not the `%` that
@@ -543,19 +567,26 @@ defects! {
     /// nothing, so a number too large for any socket is this production's and
     /// a finding about it needs a sentence naming the transport.
     ///
-    /// `warn`, and no strength, where the subject's other grammar entries are
-    /// `error` and `Grammar`: this one is shared by fields whose documents
-    /// take the URI grammar on different terms, so no one strength governs
-    /// every declarer, and moving it waits on reading each declarer's own
-    /// document rather than on this sentence.
+    /// `error`, and `Grammar`, with `uri_host_character_forbidden`. It
+    /// stood at `warn` while it was read as shared by fields that take the
+    /// URI grammar on different terms. Read declarer by declarer, every field
+    /// it is reported for holds a value its document hands to RFC 3986: by a
+    /// production in its own ABNF, by naming a URI reference as RFC 3986
+    /// defines it (a Reporting-Endpoints member, a Digest `domain`, a
+    /// problem's `type`), or, for `X-Forwarded-Host`, through RFC 7239
+    /// § 5.3's hand-off to `Host`'s ABNF. Each declarer already reports this subject's `Grammar` entries
+    /// on that footing, so RFC 9110 § 2.2's sender MUST NOT reaches this one
+    /// as it reaches them.
     ///
     // cite(RFC 3986 § 3.2.3): "The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (":") character."
+    // cite(RFC 3986 § 3.2, label: a port follows the host's colon): "authority   = [ userinfo "@" ] host [ ":" port ]"
     URI_PORT_CHARACTER_FORBIDDEN = {
         id: "uri_port_character_forbidden",
         title: "Port holds a character that is not a digit",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_3_2_3],
+        strength: Strength::Grammar,
     }
 
     /// An authority holding more than one `@`: `a@b@c`. `userinfo` admits no
@@ -566,17 +597,19 @@ defects! {
     /// the host `example:800`); a parser taking the first reads part of the
     /// userinfo as the host.
     ///
-    /// `warn`, with `uri_port_character_forbidden`, for the same reason: it is
-    /// shared by fields whose documents take the URI grammar on different
-    /// terms.
+    /// `error`, and `Grammar`, with `uri_port_character_forbidden`, for the
+    /// same reason: every field reporting it writes RFC 3986's `authority`
+    /// into its own ABNF, and RFC 9110 § 2.2's sender MUST NOT reaches it.
     ///
     // cite(RFC 3986 § 3.2.1): "The user information, if present, is followed by a commercial at-sign ("@") that delimits it from the host."
+    // cite(RFC 3986 § 3.2.1, label: userinfo admits no at-sign): "userinfo    = *( unreserved / pct-encoded / sub-delims / ":" )"
     URI_USERINFO_CHARACTER_FORBIDDEN = {
         id: "uri_userinfo_character_forbidden",
         title: "An authority holds an '@' its userinfo does not admit",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_3986_3_2_1],
+        strength: Strength::Grammar,
     }
 
     /// An `http` or `https` reference whose port RFC 3986 admits and a

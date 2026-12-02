@@ -4295,15 +4295,18 @@ severity = "error"
 
 [violations.uri_bracket_forbidden]
 # Path, query or fragment holds a square bracket
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_character_forbidden]
 # Value holds a character no URI is written with
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_fragment_character_forbidden]
 # A fragment holds a number sign of its own
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_host_ambiguous]
 # A reference's host is read as a name by RFC 3986 and as another IPv4 address by a browser
@@ -4311,7 +4314,8 @@ severity = "warn"
 
 [violations.uri_host_bracket_forbidden]
 # Host holds a square bracket outside an IP literal
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_host_character_forbidden]
 # Host holds a character outside the registered-name alphabet
@@ -4334,7 +4338,8 @@ severity = "warn"
 
 [violations.uri_host_ip_literal_delimiter_missing]
 # An IPv6 address is written without the brackets that mark it
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_host_ip_literal_malformed]
 # Host is written as an IP literal and is not one
@@ -4348,7 +4353,8 @@ severity = "error"
 
 [violations.uri_port_character_forbidden]
 # Port holds a character that is not a digit
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_port_invalid]
 # A reference's port is past the sixteen bits a URL's port holds
@@ -4371,7 +4377,8 @@ severity = "error"
 
 [violations.uri_userinfo_character_forbidden]
 # An authority holds an '@' its userinfo does not admit
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.uri_userinfo_forbidden]
 # An http or https reference carries a userinfo
