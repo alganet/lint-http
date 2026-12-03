@@ -28,11 +28,11 @@ const TYPES: [&str; 5] = [
 ];
 
 /// A `Clear-Site-Data` response header read for the grammar its § 3.1 writes.
-pub struct ClearSiteDataSyntaxValid;
+pub struct ClearSiteDataValid;
 
-impl RuleMeta for ClearSiteDataSyntaxValid {
+impl RuleMeta for ClearSiteDataValid {
     fn id(&self) -> &'static str {
-        "clear_site_data_syntax_valid"
+        "clear_site_data_valid"
     }
 
     fn config_example(&self) -> &'static str {
@@ -44,7 +44,7 @@ impl RuleMeta for ClearSiteDataSyntaxValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged, except one §4.1 knows written in another case (`\"Cache\"`), which matches nothing as a bare type does and is reported at `warn`: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic."
+        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged, except one §4.1 knows written in another case (`\"Cache\"`), which matches nothing as a bare type does and is reported at `warn`: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic.\n\n**Renamed after v0.1.0.** This rule was `clear_site_data_syntax_valid`; the catalogue keeps no alias, so a configuration still naming that id is refused at startup and takes `[rules.clear_site_data_valid]` instead."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -87,7 +87,7 @@ impl RuleMeta for ClearSiteDataSyntaxValid {
     }
 }
 
-impl Rule for ClearSiteDataSyntaxValid {
+impl Rule for ClearSiteDataValid {
     fn needs_response(&self) -> bool {
         true
     }
@@ -186,7 +186,7 @@ impl Rule for ClearSiteDataSyntaxValid {
 
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
-static REGISTRATION: &dyn crate::rules::Rule = &ClearSiteDataSyntaxValid;
+static REGISTRATION: &dyn crate::rules::Rule = &ClearSiteDataValid;
 
 #[cfg(test)]
 mod tests {
@@ -199,10 +199,10 @@ mod tests {
             &[("clear-site-data", value)],
         );
         crate::test_helpers::run_rule_all(
-            &ClearSiteDataSyntaxValid,
+            &ClearSiteDataValid,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_shipped_config(&ClearSiteDataSyntaxValid),
+            &crate::test_helpers::make_shipped_config(&ClearSiteDataValid),
         )
     }
 

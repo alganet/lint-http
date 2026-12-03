@@ -318,7 +318,7 @@ paths = ["/logout", "/signout", "/auth/logout", "/api/v1/logout"]
 
 # Correctness rules examples
 
-[rules.clear_site_data_syntax_valid]
+[rules.clear_site_data_valid]
 enabled = true
 
 [rules.compression_and_transfer_encoding_consistent]

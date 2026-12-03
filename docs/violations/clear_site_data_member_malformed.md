@@ -31,4 +31,4 @@ severity = "error"
 
 ## Reported By
 
-- [clear_site_data_syntax_valid](../rules/clear_site_data_syntax_valid.md)
+- [clear_site_data_valid](../rules/clear_site_data_valid.md)

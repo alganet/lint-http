@@ -12,6 +12,8 @@ Reads each member of a `Clear-Site-Data` response header against the grammar Cle
 
 **What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged, except one §4.1 knows written in another case (`"Cache"`), which matches nothing as a bare type does and is reported at `warn`: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic.
 
+**Renamed after v0.1.0.** This rule was `clear_site_data_syntax_valid`; the catalogue keeps no alias, so a configuration still naming that id is refused at startup and takes `[rules.clear_site_data_valid]` instead.
+
 ## Violations
 
 - [clear_site_data_member_malformed](../violations/clear_site_data_member_malformed.md) — A Clear-Site-Data member is no quoted-string
@@ -29,7 +31,7 @@ Reads each member of a `Clear-Site-Data` response header against the grammar Cle
 ## Configuration
 
 ```toml
-[rules.clear_site_data_syntax_valid]
+[rules.clear_site_data_valid]
 enabled = true
 ```
 
