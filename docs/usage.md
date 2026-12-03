@@ -86,7 +86,8 @@ request, and so does a test suite run against one server. A report where
 every transaction reached one origin and no defect repeats keeps capture
 order, and `--no-group` keeps it for every report. A session's live lines
 stay one per finding either way, since they print before the session knows
-what is coming.
+what is coming. Inside each transaction's block, findings print worst first:
+errors, then warnings, then info. The JSON report keeps the engine's order.
 
 ### Diagnostics
 

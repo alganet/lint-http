@@ -2129,7 +2129,14 @@ fn render_findings_block(block: &FindingsBlock, opts: RenderOpts) -> anyhow::Res
             writeln!(out, "{} on connection {}", f.event, f.connection_id)?;
         }
     }
-    for v in block.violations() {
+    // Worst first, as a grouped report already is: the engine returns a
+    // block's findings in the rules' id order, so an error printed after
+    // three info lines about cookies (booking's report had ten such blocks).
+    // The sort is stable, so within a level the engine's order stands; JSON
+    // keeps it whole.
+    let mut ordered: Vec<&lint::Violation> = block.violations().iter().collect();
+    ordered.sort_by_key(|v| std::cmp::Reverse(v.severity));
+    for v in ordered {
         render_violation(v, opts, &mut out);
     }
     Ok(out)
@@ -4757,6 +4764,34 @@ enabled = false
             withheld_from_client: None,
             violations: vec![sample_violation()],
         })]
+    }
+
+    /// A block prints its worst finding first, and keeps the engine's order
+    /// within a level.
+    #[test]
+    fn a_block_prints_its_worst_finding_first() -> anyhow::Result<()> {
+        let v = |rule: &str, severity, message: &str| lint::Violation::new(rule, severity, message);
+        let block = FindingsBlock::HttpTransaction(TransactionFindings {
+            violations: vec![
+                v("a_rule", lint::Severity::Info, "first info"),
+                v("b_rule", lint::Severity::Info, "second info"),
+                v("c_rule", lint::Severity::Error, "the error"),
+                v("d_rule", lint::Severity::Warn, "the warning"),
+            ],
+            ..match sample_findings().remove(0) {
+                FindingsBlock::HttpTransaction(f) => f,
+                _ => unreachable!("sample_findings is one transaction"),
+            }
+        });
+        let out = render_findings_block(&block, RenderOpts::plain())?;
+        let at = |m: &str| {
+            out.find(m)
+                .unwrap_or_else(|| panic!("{m} not printed:\n{out}"))
+        };
+        assert!(at("the error") < at("the warning"));
+        assert!(at("the warning") < at("first info"));
+        assert!(at("first info") < at("second info"));
+        Ok(())
     }
 
     /// A block of `n` identical findings on `n` different targets, for the
