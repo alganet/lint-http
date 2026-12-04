@@ -521,6 +521,16 @@ async fn forward_via_hyper(
             H2Outcome::NotServed(unsent) => req = unsent,
         }
     }
+    // Over HTTP/1.1, `TE` travels with the connection option that keeps the
+    // next hop from forwarding it. hyper's HTTP/2 client would remove both, as
+    // the HTTP/2 path above keeps `TE: trailers` and never sends `Connection`.
+    // cite(RFC 9110 § 10.1.4): "A sender of TE MUST also send a "TE" connection option within the Connection header field (Section 7.6.1) to inform intermediaries not to forward this field."
+    if req.headers().contains_key(hyper::header::TE) {
+        req.headers_mut().append(
+            hyper::header::CONNECTION,
+            hyper::header::HeaderValue::from_static("te"),
+        );
+    }
     let target = req.uri().clone();
     // A connection the origin closed or reset after the request went out, and
     // before any response: the keep-alive race, where a pooled connection is
@@ -765,6 +775,20 @@ fn forwarded_host(uri: &Uri) -> Option<hyper::header::HeaderValue> {
     hyper::header::HeaderValue::from_str(host).ok()
 }
 
+/// The request an exchange sends the origin.
+///
+/// **A client that will not discard trailers has the proxy say so for it.**
+/// `TE` is the client's field about its own hop, removed with the other
+/// hop-by-hop fields, and the request reached the origin with no `TE` at all
+/// where a direct connection carries `TE: trailers`. gRPC sends the member for
+/// exactly this reason, to detect a proxy that would lose a trailer section,
+/// and a gRPC origin may refuse a request without it. This proxy forwards a
+/// response's trailers to the client that asked, so when the client's `TE`
+/// lists `trailers`, the proxy sends a `TE: trailers` of its own, the one value
+/// HTTP/2 and HTTP/3 allow the field. The transfer codings a client's `TE`
+/// also lists are about its own connection, and are not passed on.
+// cite(RFC 9110 § 10.1.4): "As described in Section 6.5, a TE field with a "trailers" member sent in a request indicates that the client will not discard trailer fields."
+// cite(RFC 9113 § 8.2.2): "The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers"."
 pub(super) fn build_upstream_request(
     method: &Method,
     uri: &Uri,
@@ -773,7 +797,28 @@ pub(super) fn build_upstream_request(
     body: ClientBody,
     shared: &Arc<Shared>,
 ) -> Result<Request<ClientBody>, hyper::http::Error> {
-    upstream_request_builder(method, uri, headers, client_version, shared).body(body)
+    let mut builder = upstream_request_builder(method, uri, headers, client_version, shared);
+    if keeps_trailers(headers) {
+        builder = builder.header(hyper::header::TE, "trailers");
+    }
+    builder.body(body)
+}
+
+/// Whether a request's `TE` lists the `trailers` member, in any of its lines
+/// and in any case: `t-codings` spells it as a quoted literal, which ABNF
+/// matches without regard to case.
+fn keeps_trailers(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(hyper::header::TE)
+        .iter()
+        .filter_map(|line| line.to_str().ok())
+        .flat_map(|line| line.split(','))
+        .any(|member| {
+            member
+                .split(';')
+                .next()
+                .is_some_and(|name| name.trim().eq_ignore_ascii_case("trailers"))
+        })
 }
 
 /// Filter response headers before returning them to the client: hop-by-hop
@@ -1901,6 +1946,89 @@ mod tests {
             .collect();
         assert_eq!(got, forwarded);
         assert_eq!(req.headers().get("x-between").unwrap(), "1");
+        Ok(())
+    }
+
+    /// A client whose `TE` lists `trailers`, in whatever case and among
+    /// whatever codings, has the origin sent `TE: trailers` and nothing else of
+    /// its `TE`; one that lists no `trailers` has the origin sent no `TE`.
+    #[rstest::rstest]
+    #[case::trailers(&["trailers"], Some("trailers"))]
+    #[case::among_codings(&["gzip;q=0.5, Trailers"], Some("trailers"))]
+    #[case::second_line(&["deflate", "trailers"], Some("trailers"))]
+    #[case::codings_only(&["gzip, deflate"], None)]
+    #[case::none(&[], None)]
+    #[tokio::test]
+    async fn a_client_keeping_trailers_has_the_origin_told(
+        #[case] te: &[&str],
+        #[case] forwarded: Option<&str>,
+    ) -> anyhow::Result<()> {
+        let cfg = Arc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) =
+            crate::proxy::test_support::make_shared_with_cfg(cfg, None, &mut temp).await?;
+        let mut headers = HeaderMap::new();
+        for line in te {
+            headers.append("te", line.parse()?);
+        }
+        let uri: Uri = "https://example.com/".parse()?;
+        let req = build_upstream_request(
+            &Method::POST,
+            &uri,
+            &headers,
+            "HTTP/2.0",
+            boxed_empty(),
+            &shared,
+        )?;
+        let got: Vec<&str> = req
+            .headers()
+            .get_all("te")
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        assert_eq!(got, forwarded.into_iter().collect::<Vec<_>>());
+        Ok(())
+    }
+
+    /// An HTTP/1.1 origin is sent `TE: trailers` with its connection option,
+    /// so the next hop knows not to forward it.
+    #[tokio::test]
+    async fn an_http_1_origin_is_sent_te_with_its_connection_option() -> anyhow::Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
+        let origin = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await?;
+            let mut head = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = sock.read(&mut buf).await?;
+                anyhow::ensure!(n > 0, "EOF before the head");
+                head.extend_from_slice(&buf[..n]);
+            }
+            sock.write_all(b"HTTP/1.1 204 No Content\r\n\r\n").await?;
+            Ok(String::from_utf8_lossy(&head).to_ascii_lowercase())
+        });
+        let cfg = Arc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) =
+            crate::proxy::test_support::make_shared_with_cfg(cfg, None, &mut temp).await?;
+        let mut headers = HeaderMap::new();
+        headers.insert("te", "trailers, gzip".parse()?);
+        let uri: Uri = format!("http://{addr}/").parse()?;
+        let req = build_upstream_request(
+            &Method::GET,
+            &uri,
+            &headers,
+            "HTTP/1.1",
+            boxed_empty(),
+            &shared,
+        )?;
+        let response = forward_via_hyper(&shared, req, &headers).await;
+        assert!(response.is_ok());
+        let head = origin.await??;
+        assert!(head.contains("\r\nte: trailers\r\n"), "{head}");
+        assert!(head.contains("\r\nconnection: te\r\n"), "{head}");
         Ok(())
     }
 
