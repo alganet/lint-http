@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "Media Types" registry, as last updated on 2026-11-18.
+//! The IANA "Media Types" registry, as last updated on 2026-12-02.
 //!
 //! Every `type/subtype` its top-level tables list, folded to lowercase and sorted.
 //!
@@ -778,6 +778,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.businessobjects",
     "application/vnd.byu.uapi+json",
     "application/vnd.bzip3",
+    "application/vnd.c3voc.schedule+json",
     "application/vnd.c3voc.schedule+xml",
     "application/vnd.cab-jscript",
     "application/vnd.canon-cpdl",
@@ -961,6 +962,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.etsi.tsl.der",
     "application/vnd.eu.kasparian.car+json",
     "application/vnd.eudora.data",
+    "application/vnd.evdelion.utlagg+json",
     "application/vnd.evolv.ecig.profile",
     "application/vnd.evolv.ecig.settings",
     "application/vnd.evolv.ecig.theme",
@@ -1750,6 +1752,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.wfa.p2p",
     "application/vnd.wfa.wsc",
     "application/vnd.windows.devicepairing",
+    "application/vnd.wiredwebservices.wws",
     "application/vnd.wmap",
     "application/vnd.wmc",
     "application/vnd.wmf.bootstrap",
