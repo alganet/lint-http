@@ -517,6 +517,152 @@ async fn an_interim_response_crosses_an_intercepted_tunnel_early() -> anyhow::Re
     Ok(())
 }
 
+/// An origin speaking HTTP/2 hands its interim response to an HTTP/1.1 client
+/// once the proxy has seen it answer over HTTP/2: the first request goes
+/// through hyper's client, which reads a `1xx` over HTTP/2 and drops it, and
+/// the next is sent on the path that hands it on, early.
+#[tokio::test]
+async fn an_http_2_origins_interim_response_reaches_the_client_once_learned() -> anyhow::Result<()>
+{
+    use bytes::Bytes;
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, ServerName};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    const HOLD: Duration = Duration::from_millis(500);
+    let mut temp = TempFiles::new();
+    let (mut origin_tls, origin_ca) = common::localhost_tls(&mut temp).await?;
+    origin_tls.alpn_protocols = vec![b"h2".to_vec()];
+    let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(origin_tls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((sock, _)) = listener.accept().await {
+            let acceptor = acceptor.clone();
+            tokio::spawn(async move {
+                let Ok(tls) = acceptor.accept(sock).await else {
+                    return;
+                };
+                let Ok(mut conn) = h2::server::handshake(tls).await else {
+                    return;
+                };
+                while let Some(Ok((_req, mut respond))) = conn.accept().await {
+                    tokio::spawn(async move {
+                        let early = hyper::Response::builder()
+                            .status(103)
+                            .header("link", "</s.css>; rel=preload")
+                            .body(())
+                            .expect("a 103");
+                        let _ = respond.send_informational(early);
+                        sleep(HOLD).await;
+                        let head = hyper::Response::builder()
+                            .header("content-length", "2")
+                            .body(())
+                            .expect("a 200");
+                        if let Ok(mut send) = respond.send_response(head, false) {
+                            let _ = send.send_data(Bytes::from_static(b"ok"), true);
+                        }
+                    });
+                }
+            });
+        }
+    });
+
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
+    let cert_path = common::ca_cert_path(&cfg);
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let mut stream = tokio::net::TcpStream::connect(proxy).await?;
+    stream
+        .write_all(
+            format!("CONNECT localhost:{port} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n")
+                .as_bytes(),
+        )
+        .await?;
+    let mut reply = Vec::new();
+    let mut tmp = [0u8; 1024];
+    while !reply.windows(4).any(|w| w == b"\r\n\r\n") {
+        let n = timeout(Duration::from_secs(3), stream.read(&mut tmp)).await??;
+        anyhow::ensure!(n > 0, "EOF before the CONNECT reply");
+        reply.extend_from_slice(&tmp[..n]);
+    }
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(
+        CertificateDer::pem_file_iter(&cert_path)?.collect::<Result<Vec<_>, _>>()?,
+    );
+    let client_cfg = rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let mut tls = TlsConnector::from(std::sync::Arc::new(client_cfg))
+        .connect(ServerName::try_from("localhost")?, stream)
+        .await?;
+
+    // The first request teaches the proxy the origin's version.
+    tls.write_all(format!("GET /first HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
+        .await?;
+    let mut got = Vec::new();
+    timeout(HOLD * 4, async {
+        while !got.windows(6).any(|w| w == b"\r\n\r\nok") {
+            let n = tls.read(&mut tmp).await?;
+            anyhow::ensure!(n > 0, "EOF");
+            got.extend_from_slice(&tmp[..n]);
+        }
+        Ok(())
+    })
+    .await??;
+    let first = String::from_utf8_lossy(&got).to_string();
+    assert!(
+        first.starts_with("HTTP/1.1 200"),
+        "hyper's client drops the 103: {first}"
+    );
+
+    tls.write_all(format!("GET /second HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
+        .await?;
+    let mut got = Vec::new();
+    let early = timeout(HOLD / 2, async {
+        while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = tls.read(&mut tmp).await?;
+            anyhow::ensure!(n > 0, "EOF");
+            got.extend_from_slice(&tmp[..n]);
+        }
+        Ok(())
+    })
+    .await;
+    let text = String::from_utf8_lossy(&got).to_string();
+    assert!(
+        matches!(early, Ok(Ok(()))),
+        "no head within {:?}: {text}",
+        HOLD / 2
+    );
+    assert!(text.starts_with("HTTP/1.1 103 Early Hints\r\n"), "{text}");
+    assert!(
+        text.to_ascii_lowercase()
+            .contains("link: </s.css>; rel=preload\r\n"),
+        "{text}"
+    );
+    assert!(
+        !text.contains(" 200 "),
+        "the final response is not yet sent: {text}"
+    );
+
+    timeout(HOLD * 4, async {
+        while !got.windows(6).any(|w| w == b"\r\n\r\nok") {
+            let n = tls.read(&mut tmp).await?;
+            anyhow::ensure!(n > 0, "EOF");
+            got.extend_from_slice(&tmp[..n]);
+        }
+        Ok(())
+    })
+    .await??;
+    let text = String::from_utf8_lossy(&got).to_string();
+    assert!(text.contains("HTTP/1.1 200"), "{text}");
+
+    handle.abort();
+    let _ = handle.await;
+    Ok(())
+}
+
 /// A tunnel opened for plaintext HTTP, as Node's `fetch` opens one for an
 /// `http://` target, carries a request the proxy reads and forwards, and an
 /// opaque protocol is relayed untouched. Every tunnel used to start a TLS

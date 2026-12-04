@@ -19,6 +19,7 @@ mod tee_body;
 #[cfg(test)]
 mod test_support;
 mod upstream;
+mod upstream_h2;
 mod upstream_h3;
 mod upstream_tap;
 mod websocket;

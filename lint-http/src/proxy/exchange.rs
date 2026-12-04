@@ -27,6 +27,7 @@ use crate::state::ClientIdentifier;
 use super::h3_policy::{self, H3Action, H3Failure, H3Selection};
 use super::hop_by_hop::{format_http_version, is_hop_by_hop_header, parse_connection_tokens};
 use super::tee_body::{self, CapturedBody};
+use super::upstream_h2::H2Outcome;
 use super::upstream_h3::H3UpstreamClient;
 use super::{boxed_full, BoxError, ClientBody, ResponseBody, Shared};
 
@@ -498,7 +499,8 @@ async fn forward_via_hyper(
     client_headers: &HeaderMap,
 ) -> Result<hyper::Response<ResponseBody>, UpstreamError> {
     let coded = transfer_codings_not_undone(client_headers);
-    let client = if coded.is_some() {
+    let h1_only = coded.is_some();
+    let client = if h1_only {
         &shared.upstream.client_h1
     } else {
         &shared.upstream.client
@@ -506,7 +508,20 @@ async fn forward_via_hyper(
     if let Some(codings) = coded {
         req.headers_mut()
             .insert(hyper::header::TRANSFER_ENCODING, codings);
+    } else {
+        // An origin this client has seen answer over HTTP/2 is sent the
+        // request on the path that hands its interim responses on.
+        match shared.upstream.h2.forward(req).await {
+            H2Outcome::Answered(response) => {
+                return response.map_err(|e| UpstreamError {
+                    message: with_causes(&*e),
+                    unparseable: unparseable_answer(&*e),
+                });
+            }
+            H2Outcome::NotServed(unsent) => req = unsent,
+        }
     }
+    let target = req.uri().clone();
     // A connection the origin closed or reset after the request went out, and
     // before any response: the keep-alive race, where a pooled connection is
     // reused just as the origin closes it, which hyper retries only when the
@@ -542,6 +557,13 @@ async fn forward_via_hyper(
         }
         (result, _) => result,
     };
+    if !h1_only
+        && response
+            .as_ref()
+            .is_ok_and(|r| r.version() == hyper::Version::HTTP_2)
+    {
+        shared.upstream.h2.learn(&target);
+    }
     response
         .map(|r| r.map(|b| b.map_err(|e| -> BoxError { e.into() }).boxed_unsync()))
         .map_err(|e| UpstreamError {

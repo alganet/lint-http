@@ -13,7 +13,10 @@
 //!
 //! **Which legs can carry one, and why not all.** hyper's HTTP/1 client calls
 //! back with each 1xx it reads (`hyper::ext::on_informational`), and the
-//! HTTP/3 upstream reads them itself; hyper's HTTP/2 client surfaces none.
+//! HTTP/3 upstream reads them itself. hyper's HTTP/2 client surfaces none, so
+//! an origin it has seen answer over HTTP/2 is sent its next requests through
+//! [`super::upstream_h2`], which reads them from the `h2` crate beneath: the
+//! first request to such an origin still loses its 1xx.
 //! Towards the client, `h3`'s server sends a HEADERS frame with any status, so
 //! an HTTP/3 client is handed them. hyper's HTTP/2 server exposes no way to
 //! send one, so an HTTP/2 client is attached no sink and behaves as before.
@@ -122,8 +125,8 @@ impl InterimSink {
     }
 
     /// Attach to an upstream request: hyper's HTTP/1 client calls back with
-    /// each 1xx it reads, and the HTTP/3 upstream finds the sink in the
-    /// request's extensions.
+    /// each 1xx it reads, and the HTTP/2 and HTTP/3 upstreams find the sink in
+    /// the request's extensions.
     pub(super) fn attach<B>(&self, req: &mut hyper::Request<B>) {
         let sink = self.clone();
         hyper::ext::on_informational(req, move |res| sink.offer(res.status(), res.headers()));

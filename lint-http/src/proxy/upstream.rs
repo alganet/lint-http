@@ -65,6 +65,10 @@ pub(crate) struct Upstream {
         super::upstream_tap::TapConnector<hyper_rustls::HttpsConnector<HttpConnector>>,
         ClientBody,
     >,
+    /// The HTTP/2 path for an origin `client` has seen answer over HTTP/2,
+    /// which carries the origin's interim responses: see
+    /// [`super::upstream_h2`].
+    pub(super) h2: super::upstream_h2::H2Upstream,
     /// HTTP/3 (QUIC) upstream client, present only when `h3_upstream_enabled`.
     /// Built from the *same* native roots as the H1/H2 path (plus any configured
     /// private CAs) so the trust store loads once. `None` when H3 forwarding is
@@ -152,6 +156,7 @@ impl Upstream {
             .http1_preserve_header_case(true)
             .http1_max_headers(MAX_FIELD_LINES)
             .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS);
+        let h2 = super::upstream_h2::H2Upstream::new(https.clone(), MAX_FIELD_SECTION_OCTETS);
         let client = builder.build(super::upstream_tap::TapConnector(https));
         let client_h1 = builder.build(super::upstream_tap::TapConnector(https_h1));
 
@@ -159,6 +164,7 @@ impl Upstream {
             client,
             tls_config,
             client_h1,
+            h2,
             h3,
         })
     }
