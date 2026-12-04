@@ -75,8 +75,12 @@ below it are about the origin's message.
 
 `--group` collapses findings that read identically into one entry with a count
 and the targets it happened on. Nothing is dropped and the total is unchanged;
-the key is the whole rendered identity, so a parameterised message naming two
-different values stays two entries.
+the key is the rendered identity, so a parameterised message naming two
+different values stays two entries. Numbers are the exception: findings whose
+messages differ only in their digits (a body's length, a cookie's rolling
+`Expires`, an `Age`) are one entry, printed with the first message and a line
+counting how many of the rest name other numbers. `-v` keys on the whole
+message, numbers included, and `--no-group` prints every finding as written.
 
 A closing report (`lint-captures`, and the report a session prints when it
 ends) is grouped this way **by default when its findings reached more than one

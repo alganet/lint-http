@@ -1688,7 +1688,8 @@ struct RenderOpts {
     /// wrapped shape, because at 300 characters the alternative is not a long
     /// line but three ragged ones with no indent.
     wrap: Option<usize>,
-    /// Collapse findings that read identically into one entry with a count.
+    /// Collapse findings that read identically, numbers aside, into one entry
+    /// with a count.
     group: Grouping,
 }
 
@@ -1777,10 +1778,37 @@ impl RenderOpts {
     fn collapse_key(&self, v: &lint::Violation) -> String {
         match self.detail {
             Detail::Brief => violation_title(v),
-            Detail::Normal => v.message.clone(),
+            Detail::Normal => digits_masked(&v.message),
             Detail::Full => format!("{}\n{}", v.rule, v.message),
         }
     }
+}
+
+/// `text` with each run of ASCII digits written `#`: the grouping key of a
+/// message that names a number.
+///
+/// A message names the value it is about, and for many entries that value
+/// differs on every exchange for one cause: a body's length, a timestamp in a
+/// rolling `Expires`, an `Age`, a generated ETag. Keyed on the message whole,
+/// one origin omitting `Content-Type` was one group per body size, 528 of them
+/// for one `cargo fetch`, and the grouped report repeated the defect it exists
+/// to count once. A word or a quoted token that differs still keeps two groups
+/// apart: those are different values, not the same value read at another time.
+fn digits_masked(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_run = false;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            if !in_run {
+                out.push('#');
+            }
+            in_run = true;
+        } else {
+            out.push(c);
+            in_run = false;
+        }
+    }
+    out
 }
 
 /// `n` of something, with the plural the sentence actually needs.
@@ -2159,17 +2187,24 @@ struct Group<'a> {
     /// count. A defect on one URL fetched ten times and a defect on ten URLs
     /// are different problems and must not render the same.
     targets: Vec<(String, usize)>,
+    /// How many of `count` read otherwise than the message printed, in their
+    /// numbers alone: the entry says so rather than letting one finding's
+    /// value stand for all of them.
+    others: usize,
 }
 
-/// Collapse a report into one entry per defect that reads identically.
+/// Collapse a report into one entry per defect that reads identically,
+/// numbers aside.
 ///
-/// The key is the whole rendered identity — severity, name, and what the row
-/// shows of the finding ([`RenderOpts::collapse_key`]) — so two findings
-/// collapse only when a reader could not have told them apart on the line
-/// anyway. Under `--group` a parameterised message that named two different
-/// header values stays two entries, which is the behaviour that makes this
-/// safe to switch on without reading the catalogue first; under `-q` the row
-/// names the defect alone, and so does the key.
+/// The key is the rendered identity — severity, name, and what the row shows
+/// of the finding ([`RenderOpts::collapse_key`]) — with every number in the
+/// message masked ([`digits_masked`]). So a parameterised message that named
+/// two different header values stays two entries, which is the behaviour that
+/// makes this safe to switch on without reading the catalogue first, while
+/// one defect whose message names a number that differs on every exchange is
+/// one entry, printed with its first message and a line saying the rest name
+/// other numbers. Under `-q` the row names the defect alone, and so does the
+/// key; under `-v` the key is the whole message, numbers and all.
 fn group_findings(findings: &[FindingsBlock], opts: RenderOpts) -> Vec<Group<'_>> {
     let mut order: Vec<Group<'_>> = Vec::new();
     let mut index: std::collections::HashMap<(lint::Severity, &str, String), usize> =
@@ -2191,11 +2226,13 @@ fn group_findings(findings: &[FindingsBlock], opts: RenderOpts) -> Vec<Group<'_>
                     violation: v,
                     count: 0,
                     targets: Vec::new(),
+                    others: 0,
                 });
                 order.len() - 1
             });
             let group = &mut order[slot];
             group.count += 1;
+            group.others += usize::from(v.message != group.violation.message);
             match group.targets.iter_mut().find(|(t, _)| *t == target) {
                 Some((_, n)) => *n += 1,
                 None => group.targets.push((target.clone(), 1)),
@@ -2267,6 +2304,16 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
         let name = opts.styles.paint(opts.styles.name(), violation_name(v));
         out.push_str(&format!("{severity} {name}  {count}\n"));
         push_wrapped(&mut out, &v.message, 6, opts);
+        if group.others > 0 {
+            let note = format!(
+                "{} of these {} name other numbers; the first is shown",
+                group.others, group.count
+            );
+            out.push_str(&format!(
+                "      {}\n",
+                opts.styles.paint(opts.styles.dim(), &note)
+            ));
+        }
         if opts.detail != Detail::Full {
             for cite in rendered_cites(v, opts) {
                 out.push_str(&format!("      {cite}\n"));
@@ -5046,9 +5093,10 @@ enabled = false
     }
 
     /// Two findings that merely *read* alike are two entries, not one. The key
-    /// is the whole rendered identity, so a parameterised message naming two
+    /// is the rendered identity, so a parameterised message naming two
     /// different values never collapses — which is what makes `--group` safe
-    /// to switch on without reading the catalogue first.
+    /// to switch on without reading the catalogue first. Only the numbers in a
+    /// message are masked in the key (`a_number_that_differs_per_exchange_does_not_split_a_group`).
     #[test]
     fn grouping_keys_on_the_whole_message() -> anyhow::Result<()> {
         let mut other = sample_violation();
@@ -5066,6 +5114,51 @@ enabled = false
         let groups = group_findings(&findings, RenderOpts::plain());
         assert_eq!(groups.len(), 2);
         assert!(groups.iter().all(|g| g.count == 1));
+        Ok(())
+    }
+
+    /// **A number that differs on every exchange does not split a defect.**
+    /// One origin omitting `Content-Type` names each body's length in the
+    /// message; the grouped report is one entry for it, printed with its first
+    /// message and a line counting the findings that name other numbers. `-v`
+    /// keys on the whole message and keeps them apart, and a word that differs
+    /// keeps two groups under the default too.
+    #[test]
+    fn a_number_that_differs_per_exchange_does_not_split_a_group() -> anyhow::Result<()> {
+        let findings = one_entry_on(
+            "content_type_missing",
+            &[
+                "Response carries content (10 octets captured) and no Content-Type",
+                "Response carries content (1198 octets captured) and no Content-Type",
+                "Response carries content (10 octets captured) and no Content-Type",
+            ],
+        );
+        let opts = RenderOpts {
+            group: Grouping::Always,
+            ..RenderOpts::plain()
+        };
+        let groups = group_findings(&findings, opts);
+        assert_eq!(groups.len(), 1);
+        assert_eq!((groups[0].count, groups[0].others), (3, 1));
+        let out = render_findings(&findings, opts)?;
+        assert!(out.contains("×3"), "{out}");
+        assert!(out.contains("(10 octets captured)"), "{out}");
+        assert!(!out.contains("(1198 octets captured)"), "{out}");
+        assert!(
+            out.contains("1 of these 3 name other numbers; the first is shown"),
+            "{out}"
+        );
+
+        let full = RenderOpts {
+            detail: Detail::Full,
+            ..opts
+        };
+        assert_eq!(group_findings(&findings, full).len(), 2);
+        let words = one_entry_on("content_type_missing", &["on 'a1'", "on 'b1'"]);
+        assert_eq!(group_findings(&words, opts).len(), 2);
+        // Identical messages need no note.
+        let same = one_entry_on("content_type_missing", &["on 'a1'", "on 'a1'"]);
+        assert!(!render_findings(&same, opts)?.contains("name other numbers"));
         Ok(())
     }
 
