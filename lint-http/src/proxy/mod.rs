@@ -697,7 +697,7 @@ pub(super) fn log_connection_error(what: &str, error: &(dyn std::error::Error + 
 
 /// Whether a connection's error is its client going away: hyper's "connection
 /// closed before message completed", or a reset or broken pipe anywhere in the
-/// chain.
+/// chain, the HTTP/2 server's own errors included.
 fn client_went_away(error: &(dyn std::error::Error + 'static)) -> bool {
     let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
     while let Some(c) = cause {
@@ -706,7 +706,12 @@ fn client_went_away(error: &(dyn std::error::Error + 'static)) -> bool {
         {
             return true;
         }
-        if c.downcast_ref::<std::io::Error>().is_some_and(|io| {
+        // `h2::Error` names no `source`: the I/O failure it carries is read
+        // through `get_io`, or the walk would stop on it.
+        let io = c
+            .downcast_ref::<std::io::Error>()
+            .or_else(|| c.downcast_ref::<h2::Error>().and_then(h2::Error::get_io));
+        if io.is_some_and(|io| {
             matches!(
                 io.kind(),
                 std::io::ErrorKind::ConnectionReset
@@ -907,6 +912,33 @@ mod tests {
         assert!(super::client_went_away(&*left), "{left}");
         let garbage = connection_error_after(b"\x01\x02 nonsense\r\n\r\n", false).await;
         assert!(!super::client_went_away(&*garbage), "{garbage}");
+    }
+
+    /// An HTTP/2 client hanging up mid-frame, as a browser closing its tunnel
+    /// does, is the client leaving too. `h2::Error` names no `source`, so the
+    /// I/O failure inside it is read through `get_io`; hyper's server used to
+    /// unwrap it into its own error before this proxy served HTTP/2 itself.
+    #[tokio::test]
+    async fn an_http_2_client_hanging_up_is_the_client_leaving() {
+        use tokio::io::AsyncWriteExt;
+        let (mut client, server) = tokio::io::duplex(1 << 16);
+        let served = tokio::spawn(async move {
+            let mut conn = h2::server::handshake(server).await?;
+            while conn.accept().await.transpose()?.is_some() {}
+            Ok::<(), h2::Error>(())
+        });
+        // The preface, an empty SETTINGS frame, then half of a frame header.
+        client
+            .write_all(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x04")
+            .await
+            .unwrap();
+        drop(client);
+        let error = served
+            .await
+            .unwrap()
+            .expect_err("the connection ends in an error");
+        assert!(error.is_io(), "{error}");
+        assert!(super::client_went_away(&error), "{error}");
     }
 
     /// A reset or broken pipe is the client leaving wherever it sits in the
