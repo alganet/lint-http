@@ -37,3 +37,9 @@ updates:
     commit-message:
       prefix: "ci"
       include: "scope"
+    # This action's refs are toolchain versions, not releases of the action:
+    # the MSRV job pins the one equal to `rust-version` in Cargo.toml, and
+    # the other jobs follow `stable`. A newer ref is a different minimum,
+    # which is raised in Cargo.toml and the job together, never alone.
+    ignore:
+      - dependency-name: "dtolnay/rust-toolchain"
