@@ -87,13 +87,18 @@ struct Pooled {
     used: Instant,
 }
 
+/// One origin's place in the pool. Locked across a connect, so requests
+/// arriving together wait for the connection the first of them opens rather
+/// than each opening their own.
+type Slot = std::sync::Arc<tokio::sync::Mutex<Option<Pooled>>>;
+
 /// The HTTP/2 path: the origins learned to speak it, and one connection to
 /// each, multiplexed across that origin's requests.
 pub(super) struct H2Upstream {
     connector: Connector,
     max_header_list_size: u32,
     learned: Mutex<HashSet<String>>,
-    pool: Mutex<HashMap<String, Pooled>>,
+    pool: Mutex<HashMap<String, Slot>>,
 }
 
 /// What [`H2Upstream::forward`] did with a request.
@@ -158,34 +163,38 @@ impl H2Upstream {
         H2Outcome::Answered(self.send(&key, send, req).await)
     }
 
-    /// The pooled connection to `key`, or a new one. Closes every connection
-    /// idle past [`IDLE`] on the way.
+    /// The pooled connection to `key`, or a new one, opened once for every
+    /// request waiting on it, as RFC 9113 § 9.1 asks (quoted above). Closes
+    /// every connection idle past [`IDLE`] on the way.
     async fn checkout(
         &self,
         key: &str,
         uri: &Uri,
     ) -> Result<h2::client::SendRequest<Bytes>, BoxError> {
-        let pooled = {
+        let slot = {
             let mut pool = self.pool.lock();
-            pool.retain(|_, p| p.used.elapsed() < IDLE);
-            pool.get_mut(key).map(|p| {
-                p.used = Instant::now();
-                p.send.clone()
-            })
+            // A slot being connected is locked, and kept.
+            pool.retain(|_, slot| {
+                slot.try_lock().map_or(true, |held| {
+                    held.as_ref().is_some_and(|p| p.used.elapsed() < IDLE)
+                })
+            });
+            pool.entry(key.to_owned()).or_default().clone()
         };
-        if let Some(send) = pooled {
-            if let Ok(ready) = send.ready().await {
+        let mut held = slot.lock().await;
+        if let Some(pooled) = held.as_mut() {
+            pooled.used = Instant::now();
+            if let Ok(ready) = pooled.send.clone().ready().await {
                 return Ok(ready);
             }
         }
+        *held = None;
         let send = self.connect(uri).await?;
-        self.pool.lock().insert(
-            key.to_owned(),
-            Pooled {
-                send: send.clone(),
-                used: Instant::now(),
-            },
-        );
+        *held = Some(Pooled {
+            send: send.clone(),
+            used: Instant::now(),
+        });
+        drop(held);
         Ok(send.ready().await?)
     }
 
@@ -643,6 +652,31 @@ mod tests {
                 "{gone} was sent: {seen}"
             );
         }
+    }
+
+    /// Requests arriving together for a learned origin with no connection
+    /// open, as a page's subresources do, share the one connection the first
+    /// of them opens: RFC 9113 § 9.1 asks a client for one per origin.
+    #[tokio::test]
+    async fn concurrent_requests_open_one_connection() {
+        let (addr, accepted, cfg, _temp) = spawn_origin(&[b"h2"]).await;
+        let upstream = Arc::new(Upstream::new(&cfg).unwrap());
+        upstream
+            .h2
+            .learn(request(Method::GET, addr, "/", Bytes::new()).uri());
+        let requests: Vec<_> = (0..8)
+            .map(|i| {
+                let upstream = upstream.clone();
+                tokio::spawn(async move {
+                    let req = request(Method::GET, addr, &format!("/{i}"), Bytes::new());
+                    answered(upstream.h2.forward(req).await).status()
+                })
+            })
+            .collect();
+        for request in requests {
+            assert_eq!(request.await.unwrap(), StatusCode::OK);
+        }
+        assert_eq!(accepted.load(Ordering::SeqCst), 1);
     }
 
     /// An origin that no longer negotiates `h2` is forgotten, and the request

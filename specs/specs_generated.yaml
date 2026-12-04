@@ -19003,7 +19003,7 @@ sources:
     snippet: The REFUSED_STREAM error code can be included in a RST_STREAM frame to indicate that the stream is being closed prior to any processing having occurred.
     cited_by:
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 221
+      line: 230
   - label: lint-http/src/proxy/upstream_h2.rs (2)
     section: § 9.1
     snippet: Clients SHOULD NOT open more than one HTTP/2 connection to a given host and port pair, where the host is derived from a URI, a selected alternative service [ALT-SVC], or a configured proxy.
