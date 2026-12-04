@@ -14670,7 +14670,7 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 1542
     - file: lint-http/src/proxy/interim.rs
-      line: 37
+      line: 36
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -15042,9 +15042,9 @@ sources:
     snippet: A proxy MUST forward 1xx responses unless the proxy itself requested the generation of the 1xx response.
     cited_by:
     - file: lint-http/src/proxy/interim.rs
-      line: 36
+      line: 35
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 38
+      line: 35
   - label: location
     section: § 15.4
     snippet: A client SHOULD detect and intervene in cyclical redirections (i.e., "infinite" redirection loops).
@@ -19003,13 +19003,13 @@ sources:
     snippet: The REFUSED_STREAM error code can be included in a RST_STREAM frame to indicate that the stream is being closed prior to any processing having occurred.
     cited_by:
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 230
+      line: 325
   - label: lint-http/src/proxy/upstream_h2.rs (2)
     section: § 9.1
     snippet: Clients SHOULD NOT open more than one HTTP/2 connection to a given host and port pair, where the host is derived from a URI, a selected alternative service [ALT-SVC], or a configured proxy.
     cited_by:
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 37
+      line: 34
   - label: no_body_for_1xx_204_304
     section: § 8.2.2
     snippet: An endpoint MUST NOT generate an HTTP/2 message containing connection-specific header fields.
@@ -19029,7 +19029,7 @@ sources:
     - file: lint-http/src/proxy/upstream.rs
       line: 63
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 39
+      line: 36
   - label: no_connection_specific_fields
     section: § 8.2.2
     snippet: An intermediary transforming an HTTP/1.x message to HTTP/2 MUST remove connection-specific header fields as discussed in Section 7.6.1 of [HTTP], or their messages will be treated by other HTTP/2 endpoints as malformed (Section 8.1.1).

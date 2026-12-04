@@ -517,13 +517,13 @@ async fn an_interim_response_crosses_an_intercepted_tunnel_early() -> anyhow::Re
     Ok(())
 }
 
-/// An origin speaking HTTP/2 hands its interim response to an HTTP/1.1 client
-/// once the proxy has seen it answer over HTTP/2: the first request goes
-/// through hyper's client, which reads a `1xx` over HTTP/2 and drops it, and
-/// the next is sent on the path that hands it on, early.
+/// An origin speaking HTTP/2 hands its interim response to an HTTP/1.1 client,
+/// early, from the first request: hyper's HTTP/2 client reads a `1xx` and
+/// drops it, so every `https` request starts on a path of the proxy's own,
+/// which also holds the origin one connection.
 #[tokio::test]
-async fn an_http_2_origins_interim_response_reaches_the_client_once_learned() -> anyhow::Result<()>
-{
+async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_request(
+) -> anyhow::Result<()> {
     use bytes::Bytes;
     use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, ServerName};
@@ -536,8 +536,11 @@ async fn an_http_2_origins_interim_response_reaches_the_client_once_learned() ->
     let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(origin_tls));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
+    let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = accepted.clone();
     tokio::spawn(async move {
         while let Ok((sock, _)) = listener.accept().await {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let acceptor = acceptor.clone();
             tokio::spawn(async move {
                 let Ok(tls) = acceptor.accept(sock).await else {
@@ -598,65 +601,56 @@ async fn an_http_2_origins_interim_response_reaches_the_client_once_learned() ->
         .connect(ServerName::try_from("localhost")?, stream)
         .await?;
 
-    // The first request teaches the proxy the origin's version.
-    tls.write_all(format!("GET /first HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
-        .await?;
-    let mut got = Vec::new();
-    timeout(HOLD * 4, async {
-        while !got.windows(6).any(|w| w == b"\r\n\r\nok") {
-            let n = tls.read(&mut tmp).await?;
-            anyhow::ensure!(n > 0, "EOF");
-            got.extend_from_slice(&tmp[..n]);
-        }
-        Ok(())
-    })
-    .await??;
-    let first = String::from_utf8_lossy(&got).to_string();
-    assert!(
-        first.starts_with("HTTP/1.1 200"),
-        "hyper's client drops the 103: {first}"
-    );
+    for path in ["/first", "/second"] {
+        tls.write_all(format!("GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
+            .await?;
+        let mut got = Vec::new();
+        let early = timeout(HOLD / 2, async {
+            while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = tls.read(&mut tmp).await?;
+                anyhow::ensure!(n > 0, "EOF");
+                got.extend_from_slice(&tmp[..n]);
+            }
+            Ok(())
+        })
+        .await;
+        let text = String::from_utf8_lossy(&got).to_string();
+        assert!(
+            matches!(early, Ok(Ok(()))),
+            "{path}: no head within {:?}: {text}",
+            HOLD / 2
+        );
+        assert!(
+            text.starts_with("HTTP/1.1 103 Early Hints\r\n"),
+            "{path}: {text}"
+        );
+        assert!(
+            text.to_ascii_lowercase()
+                .contains("link: </s.css>; rel=preload\r\n"),
+            "{path}: {text}"
+        );
+        assert!(
+            !text.contains(" 200 "),
+            "{path}: the final response is not yet sent: {text}"
+        );
 
-    tls.write_all(format!("GET /second HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
-        .await?;
-    let mut got = Vec::new();
-    let early = timeout(HOLD / 2, async {
-        while !got.windows(4).any(|w| w == b"\r\n\r\n") {
-            let n = tls.read(&mut tmp).await?;
-            anyhow::ensure!(n > 0, "EOF");
-            got.extend_from_slice(&tmp[..n]);
-        }
-        Ok(())
-    })
-    .await;
-    let text = String::from_utf8_lossy(&got).to_string();
-    assert!(
-        matches!(early, Ok(Ok(()))),
-        "no head within {:?}: {text}",
-        HOLD / 2
+        timeout(HOLD * 4, async {
+            while !got.windows(6).any(|w| w == b"\r\n\r\nok") {
+                let n = tls.read(&mut tmp).await?;
+                anyhow::ensure!(n > 0, "EOF");
+                got.extend_from_slice(&tmp[..n]);
+            }
+            Ok(())
+        })
+        .await??;
+        let text = String::from_utf8_lossy(&got).to_string();
+        assert!(text.contains("HTTP/1.1 200"), "{path}: {text}");
+    }
+    assert_eq!(
+        accepted.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the origin is held one connection"
     );
-    assert!(text.starts_with("HTTP/1.1 103 Early Hints\r\n"), "{text}");
-    assert!(
-        text.to_ascii_lowercase()
-            .contains("link: </s.css>; rel=preload\r\n"),
-        "{text}"
-    );
-    assert!(
-        !text.contains(" 200 "),
-        "the final response is not yet sent: {text}"
-    );
-
-    timeout(HOLD * 4, async {
-        while !got.windows(6).any(|w| w == b"\r\n\r\nok") {
-            let n = tls.read(&mut tmp).await?;
-            anyhow::ensure!(n > 0, "EOF");
-            got.extend_from_slice(&tmp[..n]);
-        }
-        Ok(())
-    })
-    .await??;
-    let text = String::from_utf8_lossy(&got).to_string();
-    assert!(text.contains("HTTP/1.1 200"), "{text}");
 
     handle.abort();
     let _ = handle.await;

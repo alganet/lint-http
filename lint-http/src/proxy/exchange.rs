@@ -509,8 +509,8 @@ async fn forward_via_hyper(
         req.headers_mut()
             .insert(hyper::header::TRANSFER_ENCODING, codings);
     } else {
-        // An origin this client has seen answer over HTTP/2 is sent the
-        // request on the path that hands its interim responses on.
+        // An `https` request starts on the path that hands an HTTP/2
+        // origin's interim responses on; an HTTP/1.1 origin is left here.
         match shared.upstream.h2.forward(req).await {
             H2Outcome::Answered(response) => {
                 return response.map_err(|e| UpstreamError {

@@ -14,9 +14,8 @@
 //! **Which legs can carry one, and why not all.** hyper's HTTP/1 client calls
 //! back with each 1xx it reads (`hyper::ext::on_informational`), and the
 //! HTTP/3 upstream reads them itself. hyper's HTTP/2 client surfaces none, so
-//! an origin it has seen answer over HTTP/2 is sent its next requests through
-//! [`super::upstream_h2`], which reads them from the `h2` crate beneath: the
-//! first request to such an origin still loses its 1xx.
+//! an `https` request starts on [`super::upstream_h2`], which reads them from
+//! the `h2` crate beneath when the origin speaks HTTP/2.
 //! Towards the client, `h3`'s server sends a HEADERS frame with any status, so
 //! an HTTP/3 client is handed them. hyper's HTTP/2 server exposes no way to
 //! send one, so an HTTP/2 client is attached no sink and behaves as before.

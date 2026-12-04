@@ -321,10 +321,8 @@ Early Hints`, a `100 Continue`) are forwarded to an HTTP/1.1 or HTTP/3 client as
 they arrive, ahead of the final response, as RFC 9110 §15.2 asks of a proxy; an
 HTTP/1.0 client is sent none, which §15.2 forbids, and an HTTP/2 client is sent
 none either, because the HTTP/2 server library underneath exposes no way to
-send one. An origin answering over HTTP/2 has its interim responses passed on
-from its second request: the first goes through a client library that drops
-them, and teaches the proxy which version the origin speaks. Interim responses
-are not recorded. The
+send one. They are passed on from an origin answering over HTTP/1.1, HTTP/2
+or HTTP/3 alike. Interim responses are not recorded. The
 capture keeps the request as the client sent it. A `CONNECT` tunnel is read
 by what its client sends first: TLS is intercepted (or relayed opaque with
 `tls.enabled = false`), plaintext HTTP is read and linted as `http` (Node's

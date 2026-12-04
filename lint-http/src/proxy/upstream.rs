@@ -65,8 +65,8 @@ pub(crate) struct Upstream {
         super::upstream_tap::TapConnector<hyper_rustls::HttpsConnector<HttpConnector>>,
         ClientBody,
     >,
-    /// The HTTP/2 path for an origin `client` has seen answer over HTTP/2,
-    /// which carries the origin's interim responses: see
+    /// Where an `https` request starts, which carries an HTTP/2 origin's
+    /// interim responses and leaves an HTTP/1.1 origin to `client`: see
     /// [`super::upstream_h2`].
     pub(super) h2: super::upstream_h2::H2Upstream,
     /// HTTP/3 (QUIC) upstream client, present only when `h3_upstream_enabled`.
@@ -156,8 +156,13 @@ impl Upstream {
             .http1_preserve_header_case(true)
             .http1_max_headers(MAX_FIELD_LINES)
             .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS);
-        let h2 = super::upstream_h2::H2Upstream::new(https.clone(), MAX_FIELD_SECTION_OCTETS);
-        let client = builder.build(super::upstream_tap::TapConnector(https));
+        let tapped = super::upstream_tap::TapConnector(https);
+        let h2 = super::upstream_h2::H2Upstream::new(
+            tapped.clone(),
+            MAX_FIELD_SECTION_OCTETS,
+            MAX_FIELD_LINES,
+        );
+        let client = builder.build(tapped);
         let client_h1 = builder.build(super::upstream_tap::TapConnector(https_h1));
 
         Ok(Self {

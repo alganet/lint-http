@@ -2,9 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! Requests to an origin already seen answering over HTTP/2, sent through the
-//! `h2` crate directly so that each interim response the origin sends reaches
-//! the client.
+//! Requests to an `https` origin, sent over HTTP/2 through the `h2` crate
+//! directly so that each interim response the origin sends reaches the client.
 //!
 //! **Why not hyper's client.** hyper's HTTP/2 client reads a `1xx` and hands
 //! back only the final response: `hyper::ext::on_informational` is called by
@@ -15,39 +14,38 @@
 //! returns them ahead of the final response; this path offers each to the
 //! request's [`InterimSink`].
 //!
-//! **Which origins.** hyper's client still makes the first request to every
-//! origin: it negotiates the version by ALPN, pools HTTP/1.1, and is the path
-//! every other request takes. When it brings back an answer over HTTP/2, the
-//! origin is learned ([`H2Upstream::learn`]), and its next requests come here.
-//! A connection this path opens that no longer negotiates `h2`, or that cannot
-//! be opened at all, forgets the origin and hands the request back unsent, so
-//! hyper's client sends it as before.
+//! **Which origins.** Every `https` request starts here, offering `h2` and
+//! `http/1.1` by ALPN as hyper's client does. An origin that picks `h2` is
+//! held one pooled connection, multiplexed across its requests. An origin that
+//! picks `http/1.1` is sent this one request over the connection just opened,
+//! with the settings hyper's client gives its own, and is left to hyper's
+//! client after that, which pools HTTP/1.1; should hyper's client then bring
+//! back an answer over HTTP/2, the origin comes back here
+//! ([`H2Upstream::learn`]). A plaintext origin never negotiates HTTP/2, and is
+//! never sent here.
 //!
 //! **What is kept from hyper's client.** The same connection settings (window
 //! sizes, frame size, the header-list bound hyper is configured with), push
 //! refused, connection-specific fields removed before the request is sent, and
 //! a `content-length` added for a body of known length. A connection idle past
-//! [`IDLE`] is closed when the next request is checked out.
-//!
-//! **What this stage leaves.** The first request to each origin still loses
-//! its interim responses, and the connection hyper's client opened for it stays
-//! in hyper's pool until hyper closes it idle (90 s), so an origin is briefly
-//! held two connections where RFC 9113 § 9.1 asks for one. Both end when every
-//! HTTPS request starts here, with hyper's client kept for HTTP/1.1.
+//! [`IDLE`] is closed when the next request is checked out. A failure reads as
+//! hyper's client's does: `client error (Connect)` or `client error
+//! (SendRequest)`, then its causes.
 // cite(RFC 9113 § 9.1): "Clients SHOULD NOT open more than one HTTP/2 connection to a given host and port pair, where the host is derived from a URI, a selected alternative service [ALT-SVC], or a configured proxy."
 // cite(RFC 9110 § 15.2): "A proxy MUST forward 1xx responses unless the proxy itself requested the generation of the 1xx response."
 // cite(RFC 9113 § 8.2.2): "An endpoint MUST NOT generate an HTTP/2 message containing connection-specific header fields."
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::future::{poll_fn, Future};
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use bytes::{Buf, Bytes};
+use futures_util::FutureExt;
 use http_body_util::BodyExt;
 use hyper::body::{Body, Frame};
-use hyper::header::{HeaderValue, CONNECTION, CONTENT_LENGTH, TE};
+use hyper::header::{HeaderValue, CONNECTION, CONTENT_LENGTH, HOST, TE};
 use hyper::{HeaderMap, Method, Request, Response, Uri, Version};
 use hyper_util::client::legacy::connect::{Connection, HttpConnector};
 use hyper_util::rt::TokioIo;
@@ -56,6 +54,7 @@ use tower_service::Service;
 use tracing::debug;
 
 use super::interim::InterimSink;
+use super::upstream_tap::{TapConnector, Tapped};
 use super::{BoxError, ClientBody, ResponseBody};
 
 /// hyper's HTTP/2 client defaults, kept so a request sent here meets the
@@ -80,7 +79,11 @@ const CONNECTION_SPECIFIC: [&str; 4] = [
     "upgrade",
 ];
 
-type Connector = hyper_rustls::HttpsConnector<HttpConnector>;
+/// The connector hyper's forwarding client is built on, the same one.
+type Connector = TapConnector<hyper_rustls::HttpsConnector<HttpConnector>>;
+
+/// A connection the connector opened.
+type Io = Tapped<hyper_rustls::MaybeHttpsStream<TokioIo<tokio::net::TcpStream>>>;
 
 struct Pooled {
     send: h2::client::SendRequest<Bytes>,
@@ -92,12 +95,20 @@ struct Pooled {
 /// than each opening their own.
 type Slot = std::sync::Arc<tokio::sync::Mutex<Option<Pooled>>>;
 
-/// The HTTP/2 path: the origins learned to speak it, and one connection to
-/// each, multiplexed across that origin's requests.
+/// What an origin was last found to speak.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Speaks {
+    Http2,
+    Http1,
+}
+
+/// The HTTPS path: what each origin speaks, and one HTTP/2 connection to each
+/// origin speaking it.
 pub(super) struct H2Upstream {
     connector: Connector,
     max_header_list_size: u32,
-    learned: Mutex<HashSet<String>>,
+    max_field_lines: usize,
+    speaks: Mutex<HashMap<String, Speaks>>,
     pool: Mutex<HashMap<String, Slot>>,
 }
 
@@ -106,14 +117,43 @@ pub(super) enum H2Outcome {
     /// The request was sent here, and this is the origin's answer or why
     /// there is none.
     Answered(Result<Response<ResponseBody>, BoxError>),
-    /// Not an origin this path serves, or not one it could reach: the request
-    /// is handed back unsent.
+    /// Not a request this path sends: the request is handed back unsent.
     NotServed(Request<ClientBody>),
 }
 
+/// The connection a request goes out on.
+enum Conn {
+    Http2(h2::client::SendRequest<Bytes>),
+    /// A connection on which the origin chose HTTP/1.1, for this request.
+    Http1(Box<Io>),
+    /// The origin is known to speak HTTP/1.1: hyper's client sends it.
+    Hyper,
+}
+
+/// A failure, named as hyper's client names its own.
+#[derive(Debug)]
+struct ClientError {
+    kind: &'static str,
+    cause: BoxError,
+}
+
+impl std::fmt::Display for ClientError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "client error ({})", self.kind)
+    }
+}
+
+impl std::error::Error for ClientError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.cause)
+    }
+}
+
+fn client_error(kind: &'static str) -> impl FnOnce(BoxError) -> BoxError {
+    move |cause| Box::new(ClientError { kind, cause })
+}
+
 /// The pool's key for `uri`: its host and port, for an `https` target only.
-/// hyper's client negotiates HTTP/2 by ALPN, so a plaintext origin never
-/// answers over it.
 fn origin_key(uri: &Uri) -> Option<String> {
     if uri.scheme_str() != Some("https") {
         return None;
@@ -123,54 +163,55 @@ fn origin_key(uri: &Uri) -> Option<String> {
 }
 
 impl H2Upstream {
-    pub(super) fn new(connector: Connector, max_header_list_size: u32) -> Self {
+    pub(super) fn new(
+        connector: Connector,
+        max_header_list_size: u32,
+        max_field_lines: usize,
+    ) -> Self {
         Self {
             connector,
             max_header_list_size,
-            learned: Mutex::new(HashSet::new()),
+            max_field_lines,
+            speaks: Mutex::new(HashMap::new()),
             pool: Mutex::new(HashMap::new()),
         }
     }
 
-    /// Record that the origin of `uri` answered over HTTP/2.
+    /// Record that the origin of `uri` answered hyper's client over HTTP/2.
     pub(super) fn learn(&self, uri: &Uri) {
         if let Some(key) = origin_key(uri) {
-            self.learned.lock().insert(key);
+            self.speaks.lock().insert(key, Speaks::Http2);
         }
     }
 
-    fn forget(&self, key: &str) {
-        self.learned.lock().remove(key);
-        self.pool.lock().remove(key);
+    fn speaks(&self, key: &str) -> Option<Speaks> {
+        self.speaks.lock().get(key).copied()
     }
 
-    /// Send `req` over HTTP/2 when its origin is one learned to speak it.
+    /// Send an `https` request, unless its origin is known to speak HTTP/1.1.
     pub(super) async fn forward(&self, req: Request<ClientBody>) -> H2Outcome {
         let Some(key) = origin_key(req.uri())
             .filter(|_| req.method() != Method::CONNECT)
-            .filter(|key| self.learned.lock().contains(key))
+            .filter(|key| self.speaks(key) != Some(Speaks::Http1))
         else {
             return H2Outcome::NotServed(req);
         };
-        let send = match self.checkout(&key, req.uri()).await {
-            Ok(send) => send,
-            Err(error) => {
-                debug!(origin = %key, error = %error, "HTTP/2 path unavailable; the request goes through hyper's client");
-                self.forget(&key);
-                return H2Outcome::NotServed(req);
-            }
+        let answer = match self.checkout(&key, req.uri()).await {
+            Ok(Conn::Http2(send)) => self
+                .send(&key, send, req)
+                .await
+                .map_err(client_error("SendRequest")),
+            Ok(Conn::Http1(io)) => self.send_http1(*io, req).await,
+            Ok(Conn::Hyper) => return H2Outcome::NotServed(req),
+            Err(error) => Err(client_error("Connect")(error)),
         };
-        H2Outcome::Answered(self.send(&key, send, req).await)
+        H2Outcome::Answered(answer)
     }
 
     /// The pooled connection to `key`, or a new one, opened once for every
     /// request waiting on it, as RFC 9113 § 9.1 asks (quoted above). Closes
     /// every connection idle past [`IDLE`] on the way.
-    async fn checkout(
-        &self,
-        key: &str,
-        uri: &Uri,
-    ) -> Result<h2::client::SendRequest<Bytes>, BoxError> {
+    async fn checkout(&self, key: &str, uri: &Uri) -> Result<Conn, BoxError> {
         let slot = {
             let mut pool = self.pool.lock();
             // A slot being connected is locked, and kept.
@@ -182,29 +223,39 @@ impl H2Upstream {
             pool.entry(key.to_owned()).or_default().clone()
         };
         let mut held = slot.lock().await;
+        // Learned while this request waited on the slot.
+        if self.speaks(key) == Some(Speaks::Http1) {
+            return Ok(Conn::Hyper);
+        }
         if let Some(pooled) = held.as_mut() {
             pooled.used = Instant::now();
             if let Ok(ready) = pooled.send.clone().ready().await {
-                return Ok(ready);
+                return Ok(Conn::Http2(ready));
             }
         }
         *held = None;
-        let send = self.connect(uri).await?;
+        let io = self.connect(uri).await?;
+        if !io.connected().is_negotiated_h2() {
+            self.speaks.lock().insert(key.to_owned(), Speaks::Http1);
+            return Ok(Conn::Http1(Box::new(io)));
+        }
+        let send = self.handshake(io).await?;
+        self.speaks.lock().insert(key.to_owned(), Speaks::Http2);
         *held = Some(Pooled {
             send: send.clone(),
             used: Instant::now(),
         });
         drop(held);
-        Ok(send.ready().await?)
+        Ok(Conn::Http2(send.ready().await?))
     }
 
-    async fn connect(&self, uri: &Uri) -> Result<h2::client::SendRequest<Bytes>, BoxError> {
+    async fn connect(&self, uri: &Uri) -> Result<Io, BoxError> {
         let mut connector = self.connector.clone();
         poll_fn(|cx| connector.poll_ready(cx)).await?;
-        let io = connector.call(uri.clone()).await?;
-        if !io.connected().is_negotiated_h2() {
-            return Err("the origin no longer negotiates h2".into());
-        }
+        connector.call(uri.clone()).await
+    }
+
+    async fn handshake(&self, io: Io) -> Result<h2::client::SendRequest<Bytes>, BoxError> {
         let (send, connection) = h2::client::Builder::new()
             .initial_max_send_streams(INITIAL_MAX_SEND_STREAMS)
             .initial_window_size(STREAM_WINDOW)
@@ -221,6 +272,50 @@ impl H2Upstream {
             }
         });
         Ok(send)
+    }
+
+    /// Send one request over a connection on which the origin chose HTTP/1.1,
+    /// as hyper's client sends one: the same parser settings, `Host` added when
+    /// absent, the target in origin form, and the connection's extras (what
+    /// the tap counted past a response's end) copied onto the response. The
+    /// connection closes once the response has been read.
+    async fn send_http1(
+        &self,
+        io: Io,
+        mut req: Request<ClientBody>,
+    ) -> Result<Response<ResponseBody>, BoxError> {
+        let connected = io.connected();
+        let (mut sender, connection) = hyper::client::conn::http1::Builder::new()
+            .preserve_header_case(true)
+            .max_headers(self.max_field_lines)
+            .handshake(io)
+            .await
+            .map_err(|e| client_error("Connect")(e.into()))?;
+        tokio::spawn(connection.with_upgrades().map(|result| {
+            if let Err(error) = result {
+                debug!(error = %error, "upstream HTTP/1.1 connection ended");
+            }
+        }));
+        let uri = req.uri().clone();
+        if let Some(host) = uri.host() {
+            let value = match uri.port_u16().filter(|&p| p != 443) {
+                Some(port) => HeaderValue::from_str(&format!("{host}:{port}")),
+                None => HeaderValue::from_str(host),
+            };
+            if let Ok(value) = value {
+                req.headers_mut().entry(HOST).or_insert(value);
+            }
+        }
+        let path = uri.path_and_query().map_or("/", |p| p.as_str());
+        if let Ok(origin_form) = path.parse() {
+            *req.uri_mut() = origin_form;
+        }
+        let mut response = sender
+            .send_request(req)
+            .await
+            .map_err(|e| client_error("SendRequest")(e.into()))?;
+        connected.get_extras(response.extensions_mut());
+        Ok(response.map(|b| b.map_err(|e| -> BoxError { e.into() }).boxed_unsync()))
     }
 
     /// Send the request on `send`, offering each interim response to the
@@ -250,7 +345,9 @@ impl H2Upstream {
             (result, _) => return result,
         };
         self.pool.lock().remove(key);
-        let send = self.checkout(key, replay.uri()).await?;
+        let Conn::Http2(send) = self.checkout(key, replay.uri()).await? else {
+            return Err("the origin no longer speaks HTTP/2".into());
+        };
         let (parts, ()) = replay.into_parts();
         let empty = http_body_util::Empty::<Bytes>::new()
             .map_err(|e| -> BoxError { match e {} })
@@ -573,21 +670,15 @@ mod tests {
         }
     }
 
-    /// An origin hyper's client has not seen answer over HTTP/2 is handed
-    /// back unsent; once learned, its `103` reaches the request's sink while
-    /// the final response is still held, the content and trailers follow, and
-    /// a second request shares the connection.
+    /// An `https` origin speaking HTTP/2 hands its `103` to the request's sink
+    /// on the first request, while the final response is still held; the
+    /// content and trailers follow, and a second request shares the
+    /// connection.
     #[tokio::test]
-    async fn a_learned_origin_hands_its_interim_response_on() {
+    async fn an_http_2_origins_interim_response_is_handed_on_from_the_first_request() {
         let (addr, accepted, cfg, _temp) = spawn_origin(&[b"h2"]).await;
         let upstream = Arc::new(Upstream::new(&cfg).unwrap());
         let get = || request(Method::GET, addr, "/hint", Bytes::new());
-        assert!(matches!(
-            upstream.h2.forward(get()).await,
-            H2Outcome::NotServed(_)
-        ));
-
-        upstream.h2.learn(get().uri());
         let (sink, mut interim) = InterimSink::channel();
         let mut req = get();
         sink.attach(&mut req);
@@ -637,7 +728,6 @@ mod tests {
             req.headers_mut()
                 .insert(name, HeaderValue::from_static(value));
         }
-        upstream.h2.learn(req.uri());
         let response = answered(upstream.h2.forward(req).await);
         let seen = response.headers()["x-seen"].to_str().unwrap().to_owned();
         assert_eq!(
@@ -661,9 +751,6 @@ mod tests {
     async fn concurrent_requests_open_one_connection() {
         let (addr, accepted, cfg, _temp) = spawn_origin(&[b"h2"]).await;
         let upstream = Arc::new(Upstream::new(&cfg).unwrap());
-        upstream
-            .h2
-            .learn(request(Method::GET, addr, "/", Bytes::new()).uri());
         let requests: Vec<_> = (0..8)
             .map(|i| {
                 let upstream = upstream.clone();
@@ -679,22 +766,50 @@ mod tests {
         assert_eq!(accepted.load(Ordering::SeqCst), 1);
     }
 
-    /// An origin that no longer negotiates `h2` is forgotten, and the request
-    /// is handed back unsent for hyper's client.
+    /// An origin choosing HTTP/1.1 is sent the request over the connection
+    /// just opened, as hyper's client sends one, the tap's count on the
+    /// response; its next request is left to hyper's client.
     #[tokio::test]
-    async fn an_origin_no_longer_negotiating_h2_is_forgotten() {
-        let (addr, _, cfg, _temp) = spawn_origin(&[b"http/1.1"]).await;
+    async fn an_http_1_1_origin_is_answered_over_it_then_left_to_hyper() {
+        let (addr, accepted, cfg, _temp) = spawn_origin(&[b"http/1.1"]).await;
         let upstream = Upstream::new(&cfg).unwrap();
+        let response = answered(
+            upstream
+                .h2
+                .forward(request(Method::GET, addr, "/", Bytes::new()))
+                .await,
+        );
+        assert_eq!(response.version(), Version::HTTP_11);
+        assert!(response
+            .extensions()
+            .get::<super::super::upstream_tap::PastEnd>()
+            .is_some());
+        assert_eq!(
+            response.into_body().collect().await.unwrap().to_bytes(),
+            "h1"
+        );
+        assert_eq!(accepted.load(Ordering::SeqCst), 1);
         let req = request(Method::GET, addr, "/", Bytes::new());
-        upstream.h2.learn(req.uri());
-        let H2Outcome::NotServed(req) = upstream.h2.forward(req).await else {
-            panic!("served over a connection that is not HTTP/2");
-        };
-        assert!(upstream.h2.learned.lock().is_empty());
         assert!(matches!(
             upstream.h2.forward(req).await,
             H2Outcome::NotServed(_)
         ));
+    }
+
+    /// An origin that cannot be reached is answered with the connect failure,
+    /// named as hyper's client names it, and not tried a second time.
+    #[tokio::test]
+    async fn an_unreachable_origin_reads_as_hyper_reads_it() {
+        let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = closed.local_addr().unwrap();
+        drop(closed);
+        let upstream = Upstream::new(&Config::default()).unwrap();
+        let req = request(Method::GET, addr, "/", Bytes::new());
+        let H2Outcome::Answered(Err(error)) = upstream.h2.forward(req).await else {
+            panic!("not answered with the failure");
+        };
+        assert_eq!(error.to_string(), "client error (Connect)");
+        assert!(std::error::Error::source(&*error).is_some());
     }
 
     /// Only an `https` origin is keyed, by its host and port.
