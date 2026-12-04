@@ -26,7 +26,7 @@ use tracing::debug;
 use super::BoxError;
 
 /// The fields RFC 9113 § 8.2.2 names connection-specific, as hyper removes
-/// them. `Connection` takes the fields it names with it.
+/// them. `Connection` takes the fields each of its lines names with it.
 const CONNECTION_SPECIFIC: [&str; 4] = [
     "keep-alive",
     "proxy-connection",
@@ -52,12 +52,19 @@ pub(super) fn strip_connection_specific(headers: &mut HeaderMap, message: Messag
     if !te_kept {
         headers.remove(TE);
     }
-    if let Some(named) = headers.remove(CONNECTION) {
-        if let Ok(named) = named.to_str() {
-            for name in named.split(',') {
-                headers.remove(name.trim());
-            }
-        }
+    // Every `Connection` line names fields, not the first alone: `remove`
+    // hands back only the first value of the lines it removes.
+    let named: Vec<String> = headers
+        .get_all(CONNECTION)
+        .iter()
+        .filter_map(|line| line.to_str().ok())
+        .flat_map(|line| line.split(','))
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect();
+    headers.remove(CONNECTION);
+    for name in named {
+        headers.remove(name.as_str());
     }
 }
 
@@ -201,14 +208,17 @@ mod tests {
     use super::*;
 
     /// A request keeps `TE: trailers` and loses any other `TE`; a response
-    /// loses `TE` whatever it says; both lose the fields `Connection` names.
+    /// loses `TE` whatever it says; both lose the fields every `Connection`
+    /// line names.
     #[test]
     fn connection_specific_fields_are_removed_as_the_message_allows() {
         let section = |te: &str| {
             let mut h = HeaderMap::new();
             h.insert(TE, te.parse().unwrap());
             h.insert(CONNECTION, "x-hop, keep-alive".parse().unwrap());
+            h.append(CONNECTION, "x-second".parse().unwrap());
             h.insert("x-hop", "1".parse().unwrap());
+            h.insert("x-second", "1".parse().unwrap());
             h.insert("keep-alive", "timeout=5".parse().unwrap());
             h.insert("upgrade", "websocket".parse().unwrap());
             h.insert("x-end", "2".parse().unwrap());
@@ -226,6 +236,10 @@ mod tests {
         for h in [&req, &gzip, &resp] {
             assert!(h.get(CONNECTION).is_none());
             assert!(h.get("x-hop").is_none());
+            assert!(
+                h.get("x-second").is_none(),
+                "named by a second Connection line"
+            );
             assert!(h.get("keep-alive").is_none());
             assert!(h.get("upgrade").is_none());
             assert_eq!(h.get("x-end").map(|v| v.as_bytes()), Some(&b"2"[..]));
