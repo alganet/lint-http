@@ -11,6 +11,7 @@ mod h2_stream;
 mod h3_policy;
 mod hop_by_hop;
 mod http;
+mod http2;
 mod http3;
 mod http3_body;
 mod interim;

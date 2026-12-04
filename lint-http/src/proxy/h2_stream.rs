@@ -2,22 +2,64 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! A body sent on an HTTP/2 stream and a body read off one, as hyper sends
-//! and reads them, for the proxy's own HTTP/2 end ([`super::upstream_h2`]).
+//! What both of the proxy's own HTTP/2 ends do with a stream, the one facing
+//! an origin ([`super::upstream_h2`]) and the one facing a client
+//! ([`super::http2`]): a header section made fit to send, a body sent on a
+//! stream, and a body read off one, each as hyper does it in the same place.
 //!
 //! `h2` keeps the peer's flow-control windows itself: a chunk handed to it
 //! whole is sent as the windows allow, and held until they do.
 // cite(RFC 9113 § 6.9.1): "The sender MUST NOT send a flow-controlled frame with a length that exceeds the space available in either of the flow-control windows advertised by the receiver."
+// cite(RFC 9113 § 8.2.2): "An endpoint MUST NOT generate an HTTP/2 message containing connection-specific header fields."
+// cite(RFC 9113 § 8.2.2): "The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers"."
 
 use std::future::poll_fn;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use bytes::Bytes;
-use hyper::body::{Body, Frame};
+use hyper::body::{Body, Frame, SizeHint};
+use hyper::header::{CONNECTION, TE};
+use hyper::HeaderMap;
 use tracing::debug;
 
 use super::BoxError;
+
+/// The fields RFC 9113 § 8.2.2 names connection-specific, as hyper removes
+/// them. `Connection` takes the fields it names with it.
+const CONNECTION_SPECIFIC: [&str; 4] = [
+    "keep-alive",
+    "proxy-connection",
+    "transfer-encoding",
+    "upgrade",
+];
+
+/// Which message a header section heads: `TE: trailers` may stay on a
+/// request, and `TE` on a response not at all.
+#[derive(Clone, Copy)]
+pub(super) enum Message {
+    Request,
+    Response,
+}
+
+/// Remove the connection-specific fields from a section about to be sent.
+pub(super) fn strip_connection_specific(headers: &mut HeaderMap, message: Message) {
+    for name in CONNECTION_SPECIFIC {
+        headers.remove(name);
+    }
+    let te_kept = matches!(message, Message::Request)
+        && headers.get_all(TE).iter().all(|te| te == "trailers");
+    if !te_kept {
+        headers.remove(TE);
+    }
+    if let Some(named) = headers.remove(CONNECTION) {
+        if let Ok(named) = named.to_str() {
+            for name in named.split(',') {
+                headers.remove(name.trim());
+            }
+        }
+    }
+}
 
 /// Send `body` on `stream` as hyper sends one: before each frame is read, at
 /// least one octet of capacity is waited for, and the frame is then handed to
@@ -88,13 +130,26 @@ where
 pub(super) struct ReceivedBody {
     recv: h2::RecvStream,
     data_done: bool,
+    /// What `content-length` declared, less what has arrived: the exact
+    /// size hint hyper gives the same body.
+    remaining: Option<u64>,
 }
 
 impl ReceivedBody {
-    pub(super) fn new(recv: h2::RecvStream) -> Self {
+    pub(super) fn new(recv: h2::RecvStream, headers: &HeaderMap) -> Self {
+        let declared = headers
+            .get(hyper::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<u64>().ok());
+        let remaining = if recv.is_end_stream() {
+            Some(0)
+        } else {
+            declared
+        };
         Self {
             recv,
             data_done: false,
+            remaining,
         }
     }
 }
@@ -111,6 +166,9 @@ impl Body for ReceivedBody {
             match self.recv.poll_data(cx) {
                 Poll::Ready(Some(Ok(data))) => {
                     let _ = self.recv.flow_control().release_capacity(data.len());
+                    if let Some(remaining) = self.remaining.as_mut() {
+                        *remaining = remaining.saturating_sub(data.len() as u64);
+                    }
                     return Poll::Ready(Some(Ok(Frame::data(data))));
                 }
                 Poll::Ready(Some(Err(error))) => return Poll::Ready(Some(Err(error.into()))),
@@ -128,5 +186,49 @@ impl Body for ReceivedBody {
 
     fn is_end_stream(&self) -> bool {
         self.recv.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        match self.remaining {
+            Some(n) => SizeHint::with_exact(n),
+            None => SizeHint::default(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A request keeps `TE: trailers` and loses any other `TE`; a response
+    /// loses `TE` whatever it says; both lose the fields `Connection` names.
+    #[test]
+    fn connection_specific_fields_are_removed_as_the_message_allows() {
+        let section = |te: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(TE, te.parse().unwrap());
+            h.insert(CONNECTION, "x-hop, keep-alive".parse().unwrap());
+            h.insert("x-hop", "1".parse().unwrap());
+            h.insert("keep-alive", "timeout=5".parse().unwrap());
+            h.insert("upgrade", "websocket".parse().unwrap());
+            h.insert("x-end", "2".parse().unwrap());
+            h
+        };
+        let mut req = section("trailers");
+        strip_connection_specific(&mut req, Message::Request);
+        assert_eq!(req.get(TE).map(|v| v.as_bytes()), Some(&b"trailers"[..]));
+        let mut gzip = section("gzip");
+        strip_connection_specific(&mut gzip, Message::Request);
+        assert!(gzip.get(TE).is_none());
+        let mut resp = section("trailers");
+        strip_connection_specific(&mut resp, Message::Response);
+        assert!(resp.get(TE).is_none());
+        for h in [&req, &gzip, &resp] {
+            assert!(h.get(CONNECTION).is_none());
+            assert!(h.get("x-hop").is_none());
+            assert!(h.get("keep-alive").is_none());
+            assert!(h.get("upgrade").is_none());
+            assert_eq!(h.get("x-end").map(|v| v.as_bytes()), Some(&b"2"[..]));
+        }
     }
 }

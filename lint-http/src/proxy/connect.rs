@@ -259,6 +259,13 @@ pub(super) async fn handle_connect(
                     return Err(e.into());
                 }
             };
+            // A client that chose HTTP/2 is served on the `h2` crate, which
+            // can send it the interim responses hyper's server cannot.
+            if stream.get_ref().1.alpn_protocol() == Some(b"h2") {
+                super::http2::serve_tunnel(stream, uri.authority().cloned(), shared, conn_metadata)
+                    .await;
+                return Ok(());
+            }
             serve_tunnel(
                 stream,
                 uri,

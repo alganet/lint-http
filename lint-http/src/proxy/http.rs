@@ -620,19 +620,14 @@ where
         }
     }
 
-    // An HTTP/1.1 client is written its interim responses beneath hyper
-    // (see `super::interim`). Not an HTTP/1.0 one, which defined no 1xx, nor
-    // an HTTP/2 one, whose server exposes no way to send one. A `100` that
-    // answers the client's own `Expect: 100-continue` is hyper's to send, and
-    // it sends it when the body is first read, so the origin's is not sent a
-    // second time.
-    let writer = (req.version() == hyper::Version::HTTP_11)
-        .then(|| {
-            req.extensions()
-                .get::<super::interim::InterimWriter>()
-                .cloned()
-        })
-        .flatten();
+    // A client is handed its interim responses by the version it speaks (see
+    // `super::interim`): an HTTP/1.1 one beneath hyper, an HTTP/2 one served
+    // by `super::http2` as frames. Not an HTTP/1.0 one, which defined no 1xx,
+    // nor one hyper's HTTP/2 server serves, which exposes no way to send one.
+    // A `100` that answers the client's own `Expect: 100-continue` is hyper's
+    // HTTP/1 server's to send, and it sends it when the body is first read,
+    // so the origin's is not sent a second time.
+    let writer = super::interim::ToClient::of(&req);
     let expects_continue = req
         .headers()
         .get(hyper::header::EXPECT)
@@ -673,7 +668,8 @@ where
     let exchanged = exchange(pr, &shared, started);
     tokio::pin!(exchanged);
     let forward = |status: hyper::StatusCode, fields: &hyper::HeaderMap| {
-        if !(expects_continue && status == hyper::StatusCode::CONTINUE) {
+        if !(expects_continue && writer.continues_itself() && status == hyper::StatusCode::CONTINUE)
+        {
             writer.push(status, fields);
         }
     };

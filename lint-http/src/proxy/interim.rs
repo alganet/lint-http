@@ -18,7 +18,10 @@
 //! the `h2` crate beneath when the origin speaks HTTP/2.
 //! Towards the client, `h3`'s server sends a HEADERS frame with any status, so
 //! an HTTP/3 client is handed them. hyper's HTTP/2 server exposes no way to
-//! send one, so an HTTP/2 client is attached no sink and behaves as before.
+//! send one, so a client that negotiates `h2` inside an intercepted tunnel is
+//! served by [`super::http2`] instead, on the `h2` crate, which sends each
+//! one ([`InterimFrames`]). An HTTP/2 client hyper still serves -- one
+//! speaking cleartext HTTP/2 -- is sent none.
 //!
 //! **An HTTP/1.1 client is written to beneath hyper.** Its server refuses a 1xx
 //! as a response, so the octets go through the connection's own wrapper
@@ -89,6 +92,65 @@ impl InterimWriter {
                 std::mem::take(&mut out.queued)
             }
             Err(_) => Vec::new(),
+        }
+    }
+}
+
+/// The interim responses one HTTP/2 stream owes its client, handed to the
+/// task holding the stream's response half ([`super::http2`]), which sends
+/// each as a HEADERS frame of its own.
+#[derive(Clone)]
+pub(super) struct InterimFrames(mpsc::Sender<(StatusCode, HeaderMap)>);
+
+impl InterimFrames {
+    pub(super) fn channel() -> (Self, InterimReceiver) {
+        let (tx, rx) = mpsc::channel(BACKLOG);
+        (Self(tx), rx)
+    }
+}
+
+/// Where the interim responses a client is owed go, by the version it speaks.
+pub(super) enum ToClient {
+    /// An HTTP/1.1 connection's octets, beneath hyper.
+    Written(InterimWriter),
+    /// An HTTP/2 stream's frames.
+    Framed(InterimFrames),
+}
+
+impl ToClient {
+    /// The way to `req`'s client, if it has one: an HTTP/1.1 request carries
+    /// its connection's [`InterimWriter`], an HTTP/2 request served by
+    /// [`super::http2`] its stream's [`InterimFrames`]. Anything else has
+    /// none: HTTP/1.0 defined no 1xx, and hyper's HTTP/2 server sends none.
+    pub(super) fn of<B>(req: &hyper::Request<B>) -> Option<Self> {
+        match req.version() {
+            hyper::Version::HTTP_11 => req
+                .extensions()
+                .get::<InterimWriter>()
+                .cloned()
+                .map(Self::Written),
+            hyper::Version::HTTP_2 => req
+                .extensions()
+                .get::<InterimFrames>()
+                .cloned()
+                .map(Self::Framed),
+            _ => None,
+        }
+    }
+
+    /// Whether a `100` answering the client's own `Expect: 100-continue` is
+    /// already sent by the server beneath: hyper's HTTP/1 server sends one
+    /// when the body is first read, so the origin's would be a second.
+    pub(super) fn continues_itself(&self) -> bool {
+        matches!(self, Self::Written(_))
+    }
+
+    pub(super) fn push(&self, status: StatusCode, fields: &HeaderMap) {
+        match self {
+            Self::Written(writer) => writer.push(status, fields),
+            Self::Framed(frames) => {
+                let _ = frames.0.try_send((status, fields.clone()));
+            }
         }
     }
 }

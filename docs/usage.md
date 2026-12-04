@@ -317,10 +317,11 @@ authority, and joins the `cookie` crumbs an HTTP/2 or HTTP/3 client split into
 one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. Over
 HTTP/1.x each field name is forwarded in the case its sender wrote, both
 directions; the record still lowercases names, as the capture format says. An origin's interim responses (a `103
-Early Hints`, a `100 Continue`) are forwarded to an HTTP/1.1 or HTTP/3 client as
-they arrive, ahead of the final response, as RFC 9110 §15.2 asks of a proxy; an
-HTTP/1.0 client is sent none, which §15.2 forbids, and an HTTP/2 client is sent
-none either, because the HTTP/2 server library underneath exposes no way to
+Early Hints`, a `100 Continue`) are forwarded to the client as they arrive,
+ahead of the final response, as RFC 9110 §15.2 asks of a proxy, whether it
+speaks HTTP/1.1, HTTP/2 inside an intercepted tunnel, or HTTP/3. An HTTP/1.0
+client is sent none, which §15.2 forbids, and neither is a client speaking
+cleartext HTTP/2 (h2c), which is served by a library that exposes no way to
 send one. They are passed on from an origin answering over HTTP/1.1, HTTP/2
 or HTTP/3 alike. Interim responses are not recorded. The
 capture keeps the request as the client sent it. A `CONNECT` tunnel is read

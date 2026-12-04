@@ -45,15 +45,15 @@ use bytes::Bytes;
 use futures_util::FutureExt;
 use http_body_util::BodyExt;
 use hyper::body::Body;
-use hyper::header::{HeaderValue, CONNECTION, CONTENT_LENGTH, HOST, TE};
-use hyper::{HeaderMap, Method, Request, Response, Uri, Version};
+use hyper::header::{HeaderValue, CONTENT_LENGTH, HOST};
+use hyper::{Method, Request, Response, Uri, Version};
 use hyper_util::client::legacy::connect::{Connection, HttpConnector};
 use hyper_util::rt::TokioIo;
 use parking_lot::Mutex;
 use tower_service::Service;
 use tracing::debug;
 
-use super::h2_stream::{send_body, ReceivedBody};
+use super::h2_stream::{send_body, strip_connection_specific, Message, ReceivedBody};
 use super::interim::InterimSink;
 use super::upstream_tap::{TapConnector, Tapped};
 use super::{BoxError, ClientBody, ResponseBody};
@@ -69,16 +69,6 @@ const INITIAL_MAX_SEND_STREAMS: usize = 100;
 /// How long a pooled connection may sit unused before it is closed: hyper's
 /// pool default.
 const IDLE: Duration = Duration::from_secs(90);
-
-/// The fields RFC 9113 § 8.2.2 names connection-specific, as hyper's HTTP/2
-/// client removes them. `TE` is kept when it is `trailers`, the one value the
-/// section allows, and `Connection` takes the fields it names with it.
-const CONNECTION_SPECIFIC: [&str; 4] = [
-    "keep-alive",
-    "proxy-connection",
-    "transfer-encoding",
-    "upgrade",
-];
 
 /// The connector hyper's forwarding client is built on, the same one.
 type Connector = TapConnector<hyper_rustls::HttpsConnector<HttpConnector>>;
@@ -386,7 +376,7 @@ fn unprocessed(error: &BoxError) -> bool {
 
 /// The request's header section as HTTP/2 carries it.
 fn head_for_h2(head: &mut Request<()>, body_length: Option<u64>) {
-    strip_connection_specific(head.headers_mut());
+    strip_connection_specific(head.headers_mut(), Message::Request);
     if let Some(length) = body_length {
         let defined = !matches!(
             *head.method(),
@@ -399,22 +389,6 @@ fn head_for_h2(head: &mut Request<()>, body_length: Option<u64>) {
         }
     }
     *head.version_mut() = Version::HTTP_2;
-}
-
-fn strip_connection_specific(headers: &mut HeaderMap) {
-    for name in CONNECTION_SPECIFIC {
-        headers.remove(name);
-    }
-    if headers.get(TE).is_some_and(|te| te != "trailers") {
-        headers.remove(TE);
-    }
-    if let Some(named) = headers.remove(CONNECTION) {
-        if let Ok(named) = named.to_str() {
-            for name in named.split(',') {
-                headers.remove(name.trim());
-            }
-        }
-    }
 }
 
 /// One request and its response on an open connection.
@@ -446,10 +420,8 @@ async fn exchange(
     .await?;
     let (mut parts, recv) = response.into_parts();
     parts.version = Version::HTTP_2;
-    Ok(Response::from_parts(
-        parts,
-        ReceivedBody::new(recv).boxed_unsync(),
-    ))
+    let body = ReceivedBody::new(recv, &parts.headers).boxed_unsync();
+    Ok(Response::from_parts(parts, body))
 }
 
 #[cfg(test)]
@@ -548,7 +520,7 @@ mod tests {
         let mut send = respond.send_response(head, false).unwrap();
         send.send_data(Bytes::from(read.to_string()), false)
             .unwrap();
-        let mut trailers = HeaderMap::new();
+        let mut trailers = hyper::HeaderMap::new();
         trailers.insert("x-done", HeaderValue::from_static("yes"));
         send.send_trailers(trailers).unwrap();
     }

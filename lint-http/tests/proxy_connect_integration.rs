@@ -517,21 +517,19 @@ async fn an_interim_response_crosses_an_intercepted_tunnel_early() -> anyhow::Re
     Ok(())
 }
 
-/// An origin speaking HTTP/2 hands its interim response to an HTTP/1.1 client,
-/// early, from the first request: hyper's HTTP/2 client reads a `1xx` and
-/// drops it, so every `https` request starts on a path of the proxy's own,
-/// which also holds the origin one connection.
-#[tokio::test]
-async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_request(
-) -> anyhow::Result<()> {
-    use bytes::Bytes;
-    use rustls::pki_types::pem::PemObject;
-    use rustls::pki_types::{CertificateDer, ServerName};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+/// How long the early-hints origin holds a final response after its `103`.
+const HOLD: Duration = Duration::from_millis(500);
 
-    const HOLD: Duration = Duration::from_millis(500);
-    let mut temp = TempFiles::new();
-    let (mut origin_tls, origin_ca) = common::localhost_tls(&mut temp).await?;
+/// A TLS origin speaking only HTTP/2 that answers a `POST` with its body,
+/// and any other request with a `103 Early Hints`, then, [`HOLD`] later,
+/// `200` and `ok`. Returns its port, the
+/// CA path a client trusts it by, and how many connections it has accepted.
+async fn early_hints_h2_origin(
+    temp: &mut TempFiles,
+) -> anyhow::Result<(u16, String, std::sync::Arc<std::sync::atomic::AtomicUsize>)> {
+    use bytes::Bytes;
+
+    let (mut origin_tls, origin_ca) = common::localhost_tls(temp).await?;
     origin_tls.alpn_protocols = vec![b"h2".to_vec()];
     let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(origin_tls));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
@@ -549,8 +547,25 @@ async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_re
                 let Ok(mut conn) = h2::server::handshake(tls).await else {
                     return;
                 };
-                while let Some(Ok((_req, mut respond))) = conn.accept().await {
+                while let Some(Ok((req, mut respond))) = conn.accept().await {
                     tokio::spawn(async move {
+                        if req.method() == hyper::Method::POST {
+                            // Echoed whole, flow control and all.
+                            let mut body = req.into_body();
+                            let mut echo = Vec::new();
+                            while let Some(Ok(chunk)) = body.data().await {
+                                let _ = body.flow_control().release_capacity(chunk.len());
+                                echo.extend_from_slice(&chunk);
+                            }
+                            let head = hyper::Response::builder()
+                                .header("content-length", echo.len())
+                                .body(())
+                                .expect("a 200");
+                            if let Ok(mut send) = respond.send_response(head, false) {
+                                let _ = send.send_data(Bytes::from(echo), true);
+                            }
+                            return;
+                        }
                         let early = hyper::Response::builder()
                             .status(103)
                             .header("link", "</s.css>; rel=preload")
@@ -570,11 +585,20 @@ async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_re
             });
         }
     });
+    Ok((port, origin_ca, accepted))
+}
 
-    let mut cfg = tls_config(&mut temp);
-    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
-    let cert_path = common::ca_cert_path(&cfg);
-    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+/// A tunnel to `localhost:port` through the proxy, intercepted, its TLS
+/// offering `alpn`.
+async fn intercepted_tunnel(
+    proxy: SocketAddr,
+    port: u16,
+    cert_path: &std::path::Path,
+    alpn: &[&[u8]],
+) -> anyhow::Result<tokio_rustls::client::TlsStream<tokio::net::TcpStream>> {
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, ServerName};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let mut stream = tokio::net::TcpStream::connect(proxy).await?;
     stream
@@ -592,14 +616,34 @@ async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_re
     }
     let mut roots = rustls::RootCertStore::empty();
     roots.add_parsable_certificates(
-        CertificateDer::pem_file_iter(&cert_path)?.collect::<Result<Vec<_>, _>>()?,
+        CertificateDer::pem_file_iter(cert_path)?.collect::<Result<Vec<_>, _>>()?,
     );
-    let client_cfg = rustls::ClientConfig::builder()
+    let mut client_cfg = rustls::ClientConfig::builder()
         .with_root_certificates(roots)
         .with_no_client_auth();
-    let mut tls = TlsConnector::from(std::sync::Arc::new(client_cfg))
+    client_cfg.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
+    Ok(TlsConnector::from(std::sync::Arc::new(client_cfg))
         .connect(ServerName::try_from("localhost")?, stream)
-        .await?;
+        .await?)
+}
+
+/// An origin speaking HTTP/2 hands its interim response to an HTTP/1.1 client,
+/// early, from the first request: hyper's HTTP/2 client reads a `1xx` and
+/// drops it, so every `https` request starts on a path of the proxy's own,
+/// which also holds the origin one connection.
+#[tokio::test]
+async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_request(
+) -> anyhow::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mut temp = TempFiles::new();
+    let (port, origin_ca, accepted) = early_hints_h2_origin(&mut temp).await?;
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
+    let cert_path = common::ca_cert_path(&cfg);
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+    let mut tls = intercepted_tunnel(proxy, port, &cert_path, &[]).await?;
+    let mut tmp = [0u8; 1024];
 
     for path in ["/first", "/second"] {
         tls.write_all(format!("GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
@@ -651,6 +695,102 @@ async fn an_http_2_origins_interim_response_reaches_the_client_from_the_first_re
         1,
         "the origin is held one connection"
     );
+
+    handle.abort();
+    let _ = handle.await;
+    Ok(())
+}
+
+/// An HTTP/2 client is handed the origin's interim response too, as a HEADERS
+/// frame of its own ahead of the final response. hyper's HTTP/2 server sends
+/// no `1xx`, so a client that chose `h2` in the tunnel is served on the `h2`
+/// crate instead. A body larger than a stream's window crosses it both ways,
+/// and a `CONNECT` sent inside is refused as over HTTP/1.1.
+#[tokio::test]
+async fn an_http_2_client_is_handed_the_origins_interim_response() -> anyhow::Result<()> {
+    use bytes::Bytes;
+    use std::future::poll_fn;
+
+    let mut temp = TempFiles::new();
+    let (port, origin_ca, accepted) = early_hints_h2_origin(&mut temp).await?;
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
+    let cert_path = common::ca_cert_path(&cfg);
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+    let tls = intercepted_tunnel(proxy, port, &cert_path, &[b"h2"]).await?;
+    anyhow::ensure!(
+        tls.get_ref().1.alpn_protocol() == Some(b"h2"),
+        "the tunnel did not negotiate h2"
+    );
+    let (send, conn) = h2::client::handshake(tls).await?;
+    tokio::spawn(conn);
+    let mut send = send.ready().await?;
+
+    for path in ["/first", "/second"] {
+        let req = hyper::Request::get(format!("https://localhost:{port}{path}")).body(())?;
+        let (mut response, _) = send.send_request(req, true)?;
+        let early = timeout(HOLD / 2, poll_fn(|cx| response.poll_informational(cx))).await;
+        let early = match early {
+            Ok(Some(early)) => early?,
+            Ok(None) => anyhow::bail!("{path}: the final response came with no 103 before it"),
+            Err(_) => anyhow::bail!("{path}: no 103 within {:?}", HOLD / 2),
+        };
+        assert_eq!(early.status(), 103, "{path}");
+        assert_eq!(
+            early.headers().get("link").map(|v| v.as_bytes()),
+            Some(&b"</s.css>; rel=preload"[..]),
+            "{path}"
+        );
+        let response = timeout(HOLD * 4, response).await??;
+        assert_eq!(response.status(), 200, "{path}");
+        let mut body = response.into_body();
+        let mut got = Vec::new();
+        while let Some(chunk) = timeout(HOLD * 4, body.data()).await? {
+            let chunk = chunk?;
+            let _ = body.flow_control().release_capacity(chunk.len());
+            got.extend_from_slice(&chunk);
+        }
+        assert_eq!(got, b"ok", "{path}");
+    }
+    assert_eq!(
+        accepted.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the origin is held one connection"
+    );
+
+    // Larger than either side's stream window, both ways.
+    let sent: Vec<u8> = (0..3 * 1024 * 1024).map(|i| (i % 251) as u8).collect();
+    let req = hyper::Request::post(format!("https://localhost:{port}/echo"))
+        .header("content-length", sent.len())
+        .body(())?;
+    let (response, mut upload) = send.send_request(req, false)?;
+    let mut rest = Bytes::from(sent.clone());
+    while !rest.is_empty() {
+        upload.reserve_capacity(rest.len());
+        let granted = timeout(
+            Duration::from_secs(5),
+            poll_fn(|cx| upload.poll_capacity(cx)),
+        )
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("the upload stream closed"))??;
+        let chunk = rest.split_to(granted.min(rest.len()));
+        upload.send_data(chunk, rest.is_empty())?;
+    }
+    let response = timeout(Duration::from_secs(5), response).await??;
+    assert_eq!(response.status(), 200, "the echo");
+    let mut body = response.into_body();
+    let mut got = Vec::new();
+    while let Some(chunk) = timeout(Duration::from_secs(5), body.data()).await? {
+        let chunk = chunk?;
+        let _ = body.flow_control().release_capacity(chunk.len());
+        got.extend_from_slice(&chunk);
+    }
+    assert!(got == sent, "echoed {} of {} octets", got.len(), sent.len());
+
+    let req = hyper::Request::connect(format!("localhost:{port}")).body(())?;
+    let (response, _) = send.send_request(req, true)?;
+    let response = timeout(Duration::from_secs(3), response).await??;
+    assert_eq!(response.status(), 405, "a CONNECT inside the tunnel");
 
     handle.abort();
     let _ = handle.await;

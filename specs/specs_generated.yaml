@@ -11930,7 +11930,7 @@ sources:
     - file: lint-http-rules/src/violations/date.rs
       line: 55
     - file: lint-http/src/proxy/mod.rs
-      line: 104
+      line: 105
   - label: date_and_time_headers_consistent (2)
     section: § 8.8.2.1
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
@@ -14670,7 +14670,7 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 1542
     - file: lint-http/src/proxy/interim.rs
-      line: 36
+      line: 39
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -15037,12 +15037,14 @@ sources:
     cited_by:
     - file: lint-http/src/proxy/http.rs
       line: 530
-  - label: lint-http/src/proxy/interim.rs
+  - label: lint-http/src/proxy/http2.rs
     section: § 15.2
     snippet: A proxy MUST forward 1xx responses unless the proxy itself requested the generation of the 1xx response.
     cited_by:
+    - file: lint-http/src/proxy/http2.rs
+      line: 32
     - file: lint-http/src/proxy/interim.rs
-      line: 35
+      line: 38
     - file: lint-http/src/proxy/upstream_h2.rs
       line: 35
   - label: location
@@ -18979,7 +18981,7 @@ sources:
     - file: lint-http/src/proxy/exchange.rs
       line: 1041
     - file: lint-http/src/proxy/mod.rs
-      line: 650
+      line: 651
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 8.2.3
     snippet: If there are multiple Cookie header fields after decompression, these MUST be concatenated into a single octet string using the two-octet delimiter of 0x3b, 0x20 (the ASCII string "; ") before being passed into a non-HTTP/2 context, such as an HTTP/1.1 connection, or a generic HTTP server application.
@@ -18991,13 +18993,31 @@ sources:
     snippet: The sender MUST NOT send a flow-controlled frame with a length that exceeds the space available in either of the flow-control windows advertised by the receiver.
     cited_by:
     - file: lint-http/src/proxy/h2_stream.rs
-      line: 10
+      line: 12
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".
     cited_by:
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 73
+  - label: lint-http/src/proxy/http2.rs
+    section: § 8.1
+    snippet: A HEADERS frame with the END_STREAM flag set that carries an informational status code is malformed (Section 8.1.1).
+    cited_by:
+    - file: lint-http/src/proxy/http2.rs
+      line: 35
+  - label: lint-http/src/proxy/http2.rs (2)
+    section: § 8.1
+    snippet: An HTTP request/response exchange fully consumes a single stream.
+    cited_by:
+    - file: lint-http/src/proxy/http2.rs
+      line: 33
+  - label: lint-http/src/proxy/http2.rs (3)
+    section: § 8.1
+    snippet: For a response only, a server MAY send any number of interim responses before the HEADERS frame containing a final response.
+    cited_by:
+    - file: lint-http/src/proxy/http2.rs
+      line: 34
   - label: lint-http/src/proxy/upstream.rs
     section: § 6.5.2
     snippet: The value is based on the uncompressed size of field lines, including the length of the name and value in units of octets plus an overhead of 32 octets for each field line.
@@ -19009,7 +19029,7 @@ sources:
     snippet: The REFUSED_STREAM error code can be included in a RST_STREAM frame to indicate that the stream is being closed prior to any processing having occurred.
     cited_by:
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 326
+      line: 316
   - label: lint-http/src/proxy/upstream_h2.rs (2)
     section: § 9.1
     snippet: Clients SHOULD NOT open more than one HTTP/2 connection to a given host and port pair, where the host is derived from a URI, a selected alternative service [ALT-SVC], or a configured proxy.
@@ -19032,6 +19052,8 @@ sources:
       line: 78
     - file: lint-http-rules/src/violations/field.rs
       line: 194
+    - file: lint-http/src/proxy/h2_stream.rs
+      line: 13
     - file: lint-http/src/proxy/upstream.rs
       line: 63
     - file: lint-http/src/proxy/upstream_h2.rs
@@ -19122,6 +19144,8 @@ sources:
       line: 610
     - file: lint-http-rules/src/violations/te.rs
       line: 114
+    - file: lint-http/src/proxy/h2_stream.rs
+      line: 14
 - label: RFC 9114
   url: https://www.rfc-editor.org/rfc/rfc9114.html
   fragments:
