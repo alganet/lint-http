@@ -851,8 +851,13 @@ impl ConditionalRequestHandling {
         // and one sentence for every value that triggers it answered neither.
 
         // The one statement here about the observer rather than the sender:
-        // nothing was recorded for this resource, so there was nothing for a
-        // validator to have come from.
+        // nothing was recorded for this resource. That says where the
+        // validator did not come from, not that it came from nowhere: a
+        // client's cache keeps one across runs, and a capture that began
+        // after the cache was filled holds no response it came from. The
+        // sentence used to say there was nowhere it could have come from,
+        // which every package manager or browser revalidating from its own
+        // cache contradicts.
         if !history.responses().any(|(t, _)| t.client == tx.client) {
             let fields: Vec<(&str, &str)> =
                 [(names_tag, tags.as_slice()), (names_date, dated.as_slice())]
@@ -863,7 +868,7 @@ impl ConditionalRequestHandling {
             return Some(ctx.by_client().report_with(
                 &CONDITIONAL_VALIDATOR_MISSING,
                 format!(
-                    "{} conditions on a validator, and no previous response for this resource was recorded, so there is no ETag or Last-Modified it could have come from",
+                    "{} conditions on a validator, and no previous response for this resource was recorded: it was kept from before this capture began, as a client's cache keeps one across runs, or no response ever carried it",
                     Self::written(&tx.request.headers, &fields)
                 ),
             ));
@@ -2533,11 +2538,17 @@ mod tests {
                 "conditional_request_handling",
             ]),
         );
-        assert!(v.is_some());
-        assert!(v
-            .unwrap()
-            .message
-            .contains("no previous response for this resource was recorded"));
+        let message = v.expect("a finding").message;
+        assert!(message.contains("no previous response for this resource was recorded"));
+        // A client's own cache keeps a validator across runs, and a capture
+        // that began after it was filled holds no response it came from: the
+        // sentence names that, and does not say there is nowhere it could
+        // have come from.
+        assert!(
+            message.contains("kept from before this capture began"),
+            "{message}"
+        );
+        assert!(!message.contains("could have come from"), "{message}");
     }
 
     #[test]
