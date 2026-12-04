@@ -12290,7 +12290,7 @@ sources:
     snippet: field-name = token field-value = *field-content
     cited_by:
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
-      line: 189
+      line: 178
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 104
   - label: host_header
@@ -13974,7 +13974,7 @@ sources:
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 165
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
-      line: 143
+      line: 131
   - label: lint-http-rules/src/helpers/list.rs
     section: § 5.6.2
     snippet: Delimiters are chosen from the set of US-ASCII visual characters not allowed in a token (DQUOTE and "(),/:;<=>?@[\]{}").
@@ -18817,7 +18817,7 @@ sources:
     snippet: HTTP/2 implementations SHOULD validate field names and values according to their definitions in Sections 5.1 and 5.5 of [HTTP], respectively, and treat messages that contain prohibited characters as malformed
     cited_by:
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
-      line: 177
+      line: 166
   - label: host_and_authority_consistent
     section: § 8.3.1
     snippet: A request in asterisk form (for OPTIONS) includes the value '*' for the ":path" pseudo-header field.
@@ -19210,13 +19210,13 @@ sources:
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 199
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
-      line: 163
+      line: 151
   - label: header_field_names_token_valid
     section: § 4.2
     snippet: Properties of HTTP field names and values are discussed in more detail in Section 5.1 of [HTTP]
     cited_by:
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
-      line: 178
+      line: 167
   - label: host_and_authority_consistent
     section: § 4.3.1
     snippet: If both fields are present, they MUST contain the same value.

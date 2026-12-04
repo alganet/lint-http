@@ -462,8 +462,13 @@ mod tests {
         );
     }
 
+    /// A method that is not a `token` draws the two defects every `token`
+    /// reader shares. A field name drew the same `token_character_forbidden`
+    /// for a DQUOTE carried over HTTP/2 or HTTP/3 until `http` 1.6, whose
+    /// decoders now refuse it (`header_field_names_token_valid`'s
+    /// `no_decoder_delivers_a_name_outside_the_token_grammar`).
     #[test]
-    fn a_method_and_a_field_name_report_the_same_two_defects() {
+    fn a_method_reports_the_two_token_defects() {
         assert_eq!(
             check("ge@t").expect("'@' is not a tchar").violation,
             "token_character_forbidden"
@@ -472,37 +477,6 @@ mod tests {
             check("GET\u{7f}").expect("DEL is not a tchar").violation,
             "token_whitespace_or_control_forbidden"
         );
-
-        let field_name = |name: &[u8]| {
-            let rule = crate::rules::header_field_names_token_valid::HeaderFieldNamesTokenValid;
-            let mut tx = crate::test_helpers::make_test_transaction();
-            let mut headers = hyper::HeaderMap::new();
-            headers.insert(
-                hyper::header::HeaderName::from_lowercase(name)
-                    .expect("the h2/h3 decoders convey this name"),
-                hyper::header::HeaderValue::from_static("v"),
-            );
-            tx.request.headers = headers;
-            crate::test_helpers::run_rule(
-                &rule,
-                &tx,
-                &crate::transaction_history::TransactionHistory::empty(),
-                &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                    "header_field_names_token_valid",
-                ]),
-            )
-            .expect("a field name that is not a token")
-            .violation
-        };
-        assert_eq!(field_name(b"x\"bad"), "token_character_forbidden");
-
-        // Only one half of the pair is reachable through a field name, and the
-        // reason is the transport rather than the grammar: every decoder in the
-        // tree refuses a control octet in a name outright, so DQUOTE is the one
-        // non-`tchar` that arrives. The def is declared anyway, because
-        // `token_character` is total over the octets and the rule cannot know
-        // which one it will be handed.
-        assert!(hyper::header::HeaderName::from_lowercase(b"x\x7fbad").is_err());
     }
 
     /// A DEL interpolated raw names nothing: the finding said "contains ''".

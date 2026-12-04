@@ -800,8 +800,9 @@ mod tests {
     }
 
     /// HTTP/2 hands the request over with its scheme and authority, and an
-    /// asterisk-form one keeps `:path *` on the `Uri`, which prints as
-    /// `https://h.example*`; the record writes it as HTTP/1.1's does.
+    /// asterisk-form one keeps `:path *` on the `Uri`, which `http` before 1.6
+    /// printed as `https://h.example*`; the record writes it as HTTP/1.1's
+    /// does, from the path and not from how the `Uri` prints.
     #[test]
     fn an_h2_asterisk_target_is_recorded_with_an_empty_path() {
         let uri = Uri::builder()
@@ -810,7 +811,7 @@ mod tests {
             .path_and_query("*")
             .build()
             .expect("an h2 asterisk-form uri");
-        assert_eq!(uri.to_string(), "https://h.example*");
+        assert_eq!(uri.path(), "*");
         assert_eq!(recorded_target(&uri, None), "https://h.example");
         let rooted: Uri = "https://h.example/".parse().unwrap();
         assert_eq!(recorded_target(&rooted, None), "https://h.example/");

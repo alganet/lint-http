@@ -492,7 +492,7 @@ mod tests {
         for (n, v) in headers {
             hm.append(
                 hyper::header::HeaderName::from_bytes(n.as_bytes()).unwrap(),
-                HeaderValue::from_str(v).unwrap(),
+                HeaderValue::from_bytes(v.as_bytes()).unwrap(),
             );
         }
         tx.request.headers = hm;

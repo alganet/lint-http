@@ -1281,7 +1281,7 @@ fn published_examples_are_judged_the_way_they_are_labelled() {
     );
     assert_eq!(
         count(Skipped::Unbuildable),
-        2,
+        0,
         "{:?}",
         skipped.get(&Skipped::Unbuildable)
     );

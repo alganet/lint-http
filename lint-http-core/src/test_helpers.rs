@@ -24,12 +24,19 @@ pub fn make_test_client() -> ClientIdentifier {
 }
 
 /// Construct a `HeaderMap` from an array of key-value pairs.
+///
+/// A value is held as the octets its UTF-8 spells, so a fixture written with a
+/// non-ASCII character is a field value carrying `obs-text`, as a sender
+/// writing that character puts it on the wire. `HeaderValue`'s string
+/// conversions refuse a non-ASCII character since `http` 1.6, so the value is
+/// built from its octets.
+///
 /// Panics if any header name or value is invalid.
 pub fn make_headers_from_pairs(pairs: &[(&str, &str)]) -> HeaderMap {
     let mut hm = HeaderMap::new();
     for (k, v) in pairs {
         let name = k.parse::<HeaderName>().expect("invalid header name");
-        let value = v.parse::<HeaderValue>().expect("invalid header value");
+        let value = HeaderValue::from_bytes(v.as_bytes()).expect("invalid header value");
         hm.append(name, value);
     }
     hm
@@ -37,7 +44,7 @@ pub fn make_headers_from_pairs(pairs: &[(&str, &str)]) -> HeaderMap {
 
 /// [`make_headers_from_pairs`] for field values that are not valid UTF-8.
 ///
-/// `HeaderValue::from_str` cannot express an octet above %x7E, and several field
+/// A `&str` cannot hold an octet that is not UTF-8, and several field
 /// grammars admit one — `qdtext` takes `obs-text`, and a rule measuring what a
 /// sender wrote has to be given what it wrote. Kept beside the `&str` form
 /// rather than replacing it: most fixtures read better with string literals,
