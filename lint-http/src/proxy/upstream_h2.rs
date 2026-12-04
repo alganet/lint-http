@@ -38,13 +38,13 @@
 use std::collections::HashMap;
 use std::future::{poll_fn, Future};
 use std::pin::Pin;
-use std::task::{Context, Poll};
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
-use bytes::{Buf, Bytes};
+use bytes::Bytes;
 use futures_util::FutureExt;
 use http_body_util::BodyExt;
-use hyper::body::{Body, Frame};
+use hyper::body::Body;
 use hyper::header::{HeaderValue, CONNECTION, CONTENT_LENGTH, HOST, TE};
 use hyper::{HeaderMap, Method, Request, Response, Uri, Version};
 use hyper_util::client::legacy::connect::{Connection, HttpConnector};
@@ -53,6 +53,7 @@ use parking_lot::Mutex;
 use tower_service::Service;
 use tracing::debug;
 
+use super::h2_stream::{send_body, ReceivedBody};
 use super::interim::InterimSink;
 use super::upstream_tap::{TapConnector, Tapped};
 use super::{BoxError, ClientBody, ResponseBody};
@@ -431,7 +432,7 @@ async fn exchange(
         .send_request(head, end)
         .map_err(|e| -> BoxError { Box::new(NotSent(e)) })?;
     if !end {
-        tokio::spawn(pump(body, stream));
+        tokio::spawn(send_body(body, stream));
     }
     let response = poll_fn(|cx| {
         while let Poll::Ready(Some(interim)) = response.poll_informational(cx) {
@@ -447,103 +448,8 @@ async fn exchange(
     parts.version = Version::HTTP_2;
     Ok(Response::from_parts(
         parts,
-        ReceivedBody {
-            recv,
-            data_done: false,
-        }
-        .boxed_unsync(),
+        ReceivedBody::new(recv).boxed_unsync(),
     ))
-}
-
-/// Send `body` on `stream` as the origin's flow control allows: each chunk
-/// waits for capacity, trailers end the stream when there are any. A body
-/// that fails resets the stream, so the origin is not left waiting for the
-/// rest.
-async fn pump(mut body: ClientBody, mut stream: h2::SendStream<Bytes>) {
-    let result: Result<(), BoxError> = async {
-        while let Some(frame) = body.frame().await {
-            let frame = frame?;
-            match frame.into_data() {
-                Ok(mut data) => {
-                    let end = body.is_end_stream();
-                    if !data.has_remaining() {
-                        stream.send_data(data, end)?;
-                        if end {
-                            return Ok(());
-                        }
-                        continue;
-                    }
-                    while data.has_remaining() {
-                        stream.reserve_capacity(data.remaining());
-                        let granted = match poll_fn(|cx| stream.poll_capacity(cx)).await {
-                            Some(granted) => granted?,
-                            None => return Err("the origin closed the request stream".into()),
-                        };
-                        let chunk = data.split_to(granted.min(data.remaining()));
-                        if !chunk.is_empty() {
-                            stream.send_data(chunk, end && !data.has_remaining())?;
-                        }
-                    }
-                    if end {
-                        return Ok(());
-                    }
-                }
-                Err(frame) => {
-                    if let Ok(trailers) = frame.into_trailers() {
-                        stream.reserve_capacity(0);
-                        stream.send_trailers(trailers)?;
-                        return Ok(());
-                    }
-                }
-            }
-        }
-        stream.send_data(Bytes::new(), true)?;
-        Ok(())
-    }
-    .await;
-    if let Err(error) = result {
-        debug!(error = %error, "request body to an HTTP/2 origin ended early; resetting the stream");
-        stream.send_reset(h2::Reason::CANCEL);
-    }
-}
-
-/// The response's content as it arrives, each chunk's flow-control capacity
-/// released once read, then its trailers.
-struct ReceivedBody {
-    recv: h2::RecvStream,
-    data_done: bool,
-}
-
-impl Body for ReceivedBody {
-    type Data = Bytes;
-    type Error = BoxError;
-
-    fn poll_frame(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, BoxError>>> {
-        if !self.data_done {
-            match self.recv.poll_data(cx) {
-                Poll::Ready(Some(Ok(data))) => {
-                    let _ = self.recv.flow_control().release_capacity(data.len());
-                    return Poll::Ready(Some(Ok(Frame::data(data))));
-                }
-                Poll::Ready(Some(Err(error))) => return Poll::Ready(Some(Err(error.into()))),
-                Poll::Ready(None) => self.data_done = true,
-                Poll::Pending => return Poll::Pending,
-            }
-        }
-        match self.recv.poll_trailers(cx) {
-            Poll::Ready(Ok(Some(trailers))) => Poll::Ready(Some(Ok(Frame::trailers(trailers)))),
-            Poll::Ready(Ok(None)) => Poll::Ready(None),
-            Poll::Ready(Err(error)) => Poll::Ready(Some(Err(error.into()))),
-            Poll::Pending => Poll::Pending,
-        }
-    }
-
-    fn is_end_stream(&self) -> bool {
-        self.recv.is_end_stream()
-    }
 }
 
 #[cfg(test)]
@@ -552,6 +458,7 @@ mod tests {
     use crate::config::Config;
     use crate::proxy::test_support::{test_certs, TempFiles};
     use crate::proxy::upstream::Upstream;
+    use hyper::body::Frame;
     use hyper::StatusCode;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
@@ -742,6 +649,34 @@ mod tests {
                 "{gone} was sent: {seen}"
             );
         }
+    }
+
+    /// A body arriving in many small chunks, as a client's DATA frames bring
+    /// one, goes out as fast as it comes. Each chunk used to wait for the
+    /// origin's capacity to grow, which it does only when a WINDOW_UPDATE
+    /// arrives, so three megabytes took seconds where hyper takes
+    /// milliseconds.
+    #[tokio::test]
+    async fn a_body_in_small_chunks_is_not_held_chunk_by_chunk() {
+        let (addr, _, cfg, _temp) = spawn_origin(&[b"h2"]).await;
+        let upstream = Upstream::new(&cfg).unwrap();
+        let chunk = 16 * 1024;
+        let chunks = 192;
+        let frames = futures_util::stream::iter(
+            (0..chunks)
+                .map(move |_| Ok::<_, BoxError>(Frame::data(Bytes::from(vec![b'x'; chunk])))),
+        );
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri(format!("https://{addr}/up"))
+            .body(http_body_util::StreamBody::new(frames).boxed_unsync())
+            .unwrap();
+        let started = Instant::now();
+        let response = answered(upstream.h2.forward(req).await);
+        let echoed = response.into_body().collect().await.unwrap().to_bytes();
+        let took = started.elapsed();
+        assert_eq!(echoed, (chunk * chunks).to_string());
+        assert!(took < Duration::from_secs(1), "took {took:?}");
     }
 
     /// Requests arriving together for a learned origin with no connection

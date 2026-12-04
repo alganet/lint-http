@@ -11930,7 +11930,7 @@ sources:
     - file: lint-http-rules/src/violations/date.rs
       line: 55
     - file: lint-http/src/proxy/mod.rs
-      line: 103
+      line: 104
   - label: date_and_time_headers_consistent (2)
     section: § 8.8.2.1
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
@@ -18979,13 +18979,19 @@ sources:
     - file: lint-http/src/proxy/exchange.rs
       line: 1041
     - file: lint-http/src/proxy/mod.rs
-      line: 649
+      line: 650
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 8.2.3
     snippet: If there are multiple Cookie header fields after decompression, these MUST be concatenated into a single octet string using the two-octet delimiter of 0x3b, 0x20 (the ASCII string "; ") before being passed into a non-HTTP/2 context, such as an HTTP/1.1 connection, or a generic HTTP server application.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
       line: 675
+  - label: lint-http/src/proxy/h2_stream.rs
+    section: § 6.9.1
+    snippet: The sender MUST NOT send a flow-controlled frame with a length that exceeds the space available in either of the flow-control windows advertised by the receiver.
+    cited_by:
+    - file: lint-http/src/proxy/h2_stream.rs
+      line: 10
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".
@@ -19003,7 +19009,7 @@ sources:
     snippet: The REFUSED_STREAM error code can be included in a RST_STREAM frame to indicate that the stream is being closed prior to any processing having occurred.
     cited_by:
     - file: lint-http/src/proxy/upstream_h2.rs
-      line: 325
+      line: 326
   - label: lint-http/src/proxy/upstream_h2.rs (2)
     section: § 9.1
     snippet: Clients SHOULD NOT open more than one HTTP/2 connection to a given host and port pair, where the host is derived from a URI, a selected alternative service [ALT-SVC], or a configured proxy.
