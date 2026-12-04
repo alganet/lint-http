@@ -372,6 +372,55 @@ pub fn selecting_fields_match(
     }
 }
 
+/// Whether a stored response is complete enough to answer the request now
+/// presented — § 3.3's condition on using what § 3.3 lets a cache store.
+///
+/// Two responses are stored incomplete: a `206`, which a cache stores as an
+/// incomplete `200`, and a `200` whose content stopped before its end. Neither
+/// answers a request for the whole representation, so neither is the entry
+/// such a request is served from: a validator on one offers nothing a `304`
+/// could complete, and a revalidation of one is not a copy the client could
+/// have used without asking. A `206` whose `Content-Range` spans its whole
+/// `complete-length` holds every octet, and is complete.
+///
+/// **A partial request is answered `true` without comparing the ranges.** §
+/// 3.3 lets an incomplete response answer a range wholly within it, and
+/// telling which needs both sets of positions resolved against a length the
+/// request does not carry. Answering yes leaves a range request with the entry
+/// its reader found before this condition was asked.
+// cite(RFC 9111 § 3.3): "Likewise, a 206 (Partial Content) response MAY be stored as if it were an incomplete 200 (OK) response."
+// cite(RFC 9111 § 3.3): "A cache MUST NOT use an incomplete response to answer requests unless the response has been made complete, or the request is partial and specifies a range wholly within the incomplete response."
+pub fn complete_for(
+    stored: &crate::http_transaction::ResponseInfo,
+    presented: &hyper::HeaderMap,
+) -> bool {
+    if presented.contains_key("range") {
+        return true;
+    }
+    if stored.body_interrupted {
+        return false;
+    }
+    if stored.status != 206 {
+        return true;
+    }
+    let spans_whole = |value: String| {
+        matches!(
+            super::content_range::parse_content_range(&value),
+            Ok(super::content_range::ContentRange::Satisfied {
+                first: 0,
+                last,
+                instance_length: Some(length),
+                ..
+            }) if last.checked_add(1) == Some(length)
+        )
+    };
+    stored
+        .headers
+        .get("content-range")
+        .map(super::headers::field_line_as_written)
+        .is_some_and(spans_whole)
+}
+
 /// Whether an earlier exchange left the entry a cache would revalidate for
 /// the request now presented — the three questions above, asked together.
 ///

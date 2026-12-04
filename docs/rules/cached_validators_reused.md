@@ -24,6 +24,8 @@ If a server provides validators (like `ETag` or `Last-Modified`) in a response, 
 
 **The entry is the newest response a cache could have kept, not simply the last one.** An exchange that left nothing stored does not replace the entry before it, and there are two ways to leave nothing: a `no-store` response was never stored, and only GET, HEAD and POST leave a stored response behind at all (RFC 9111 §4) — a stored `GET` answers a `HEAD` and nothing else. So an `OPTIONS` or a `TRACE` between the response that handed over the validator and the request that declines it is not the entry, and reading it as one reported that no validator had been offered when one had. An ordinary `200` carrying no validator is a different matter: it *was* storable, so it replaced the entry, and after it there is nothing left to condition on.
 
+**Nor is a part of the representation an entry for the whole of it.** RFC 9111 §3.3 has a cache store a `206`, or a `200` whose content stopped short, as an incomplete response, and use it for nothing but a range wholly within it. A client that read a file's tail by range and then asks for the whole file holds only the tail: a `304` would have completed nothing, and the whole representation is being sent for the first time. The search reads past such a response, to a complete one before it if there is one.
+
 ## Violations
 
 - [conditional_missing](../violations/conditional_missing.md) — A repeat request declines a validator the server provided

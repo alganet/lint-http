@@ -171,6 +171,10 @@ impl Rule for MaxAgeDirectiveValid {
                     &resp.headers,
                     &tx.request.headers,
                 )
+                // § 3.3: a part of the representation answers no request for
+                // the whole, so a client holding only a range had no copy it
+                // could have used without asking.
+                && crate::helpers::stored_response::complete_for(resp, &tx.request.headers)
             })?;
             // And a `HEAD` answered since with another tag or length made the
             // cache consider the entry stale (RFC 9111 § 4.3.5): what follows
@@ -1051,12 +1055,15 @@ mod tests {
     /// answered from. A newer entry under `no-cache`, or with no lifetime at
     /// all, owes the revalidation this rule would call early. A response that
     /// stores nothing in between (an `OPTIONS`, a `412` with no lifetime)
-    /// leaves the directive's entry the newest, and the finding stands.
+    /// leaves the directive's entry the newest, and the finding stands. So
+    /// does a `206` (§ 3.3): a part of the representation answers no request
+    /// for the whole of it, and the complete entry before it is the one met.
     #[rstest::rstest]
     #[case::a_newer_entry_under_no_cache("GET", 200, &[("cache-control", "no-cache"), ("etag", "\"b\"")], false)]
     #[case::a_newer_entry_with_no_lifetime("GET", 200, &[("cache-control", "private"), ("etag", "\"b\"")], false)]
     #[case::an_options_between("OPTIONS", 200, &[("cache-control", "no-cache")], true)]
     #[case::an_unstorable_412_between("GET", 412, &[("etag", "\"b\"")], true)]
+    #[case::a_newer_tail_read_by_range("GET", 206, &[("cache-control", "no-cache"), ("etag", "\"b\""), ("content-range", "bytes 84-99/100")], true)]
     fn the_directive_is_read_off_the_newest_entry(
         #[case] method: &str,
         #[case] status: u16,
