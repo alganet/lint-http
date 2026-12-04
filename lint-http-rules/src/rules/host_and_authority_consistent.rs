@@ -131,7 +131,7 @@ impl RuleMeta for HostAndAuthorityConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a request whose `Host` header field names another authority than the one its target carries: the `:authority` pseudo-header field of an HTTP/2 or HTTP/3 request, and the absolute-form request-target of an HTTP/1.1 one.\n\n**Over HTTP/1.1 the requirement is RFC 9112 §3.2's**: \"If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its \\\"@\\\" delimiter\". An absolute-form target is the target URI (§3.3), and every recipient takes the authority from it and ignores `Host` (§3.2.2) — so a component that reads only `Host` serves the request from a site the client did not name, the same disagreement the later versions forbid. The finding is `host_conflicting`. Only an absolute-form target is compared: an origin-form one has no authority of its own, and a CONNECT's authority-form target is not held to it, as RFC 9110 §9.3.6's own example — `CONNECT server.example.com:80` with `Host: server.example.com` — shows. A `Host` that scheme-based normalization makes the target's is not that error: nothing is misrouted by a spelling. It is reported as `host_value_conflicting`, a `warn`, because \"identical\" names no normalization, as the HTTP/3 entry below does for \"the same value\".\n\n**Over HTTP/2 and HTTP/3 two documents state this requirement, and neither is a copy of the other.** RFC 9113 §8.3.1: \"Clients MUST NOT generate a request with a Host header field that differs from the \\\":authority\\\" pseudo-header field.\" — followed by what such a message costs: \"A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the \\\":authority\\\" pseudo-header field.\" RFC 9114 §4.3.1 puts it as a property of the request: \"If both fields are present, they MUST contain the same value.\" A mismatch is a routing disagreement inside one message — whichever field a recipient trusts decides which resource it serves, which is why this shape turns up in request-smuggling and cache-poisoning reports. Each finding is worded from the document that governs the version it was found on.\n\n**The two versions do not define the comparison the same way, and this rule does not harmonise them.** RFC 9113 continues: \"The values of fields need to be normalized to compare them (see Section 6.2 of [RFC3986]). An origin server can apply any normalization method, whereas other servers MUST perform scheme-based normalization (see Section 6.2.3 of [RFC3986]) of the two fields.\" RFC 9114 asks for the same value and names no normalization — the word appears nowhere in that document. So over **HTTP/2** two values that normalization makes one authority are the same value and are not reported, while over **HTTP/3** they are reported, with the finding printing the normal form both share and saying which sentence decided it. A difference no normalization removes is reported on both.\n\n**What scheme-based normalization is here.** RFC 9110 §4.2.3 is where the steps for an \"http\" or \"https\" URI are written down, and this rule performs the three that can apply to an authority: a port equal to the scheme's default is omitted, the host is compared without regard to case, and a percent-encoded octet standing for an unreserved character is decoded (\"Characters other than those in the 'reserved' set are equivalent to their percent-encoded octets\"). The fourth step is about a path component, which an authority does not have. So over HTTP/2 `example.com:443` and `example.com` on an `https` request are one authority, and so are `Example.COM` and `example.com`, and `exam%70le.com` and `example.com`.\n\n**A userinfo is no part of what either field names.** RFC 9110 §7.2 has `Host` repeat the target's authority \"excluding any userinfo subcomponent\", and that holds in every version, so both are compared without one. A `Host` carrying a userinfo is `host_userinfo_forbidden`'s finding, for that value, and is not reported a second time as a disagreement. An `:authority` may carry one where both later versions allow it, under a scheme other than \"http\" and \"https\", and the `Host` that matches it is the authority without it. Where a userinfo does appear under `http` or `https`, `http2_pseudo_headers_valid` reports it; the HTTP/3 pseudo-header rule does not check it today.\n\n**An empty `Host` beside an `:authority`** is a difference like any other and is reported on both versions. RFC 9114 §4.3.1 also states it outright — \"If these fields are present, they MUST NOT be empty\" — though that sentence's antecedent is a request whose `:scheme` identifies a scheme with a mandatory authority component, which a CONNECT does not send.\n\n**Not reported, because the two fields are not both there.** A request whose target carries no authority is nothing to compare against, and whether it should have carried one is a question about the pseudo-header itself — `http2_pseudo_headers_valid` and `http3_pseudo_headers_valid` own it. A request with no `Host` field is the other half of §4.3.1's either-or and is `host_header`'s question. A request with **two** `Host` field lines names no single authority: `Host` is not a list field, so RFC 9110 §5.3 forbids the repetition and `host_header` reports the message.\n\n**Not reported: an asterisk-form OPTIONS.** The capture records the target as the string form of a URI rebuilt from the pseudo-headers, and a `:path` of `*` leaves no delimiter before it — `https://example.com*` is what both an `OPTIONS *` for `example.com` and an origin whose name ends in `*` come back as, since `*` is a `sub-delims` character a `reg-name` admits. An `OPTIONS` whose recorded authority ends in `*` is therefore left alone rather than reported for a difference the capture invented.\n\n**Not reported: whether either value is a well-formed authority.** `Host = uri-host [ \":\" port ]` is `host_header`'s check, and the `:authority`'s shape — its userinfo, and the port a CONNECT must name — belongs to the pseudo-header rule for each version. This rule asks only whether the two agree, so two values that are equally malformed agree and are silent here.\n\n**Scope and version.** HTTP/1.1 and later minor versions, where the target is in absolute-form, and HTTP/2 and HTTP/3, which have an `:authority` (RFC 9110 §7.2). HTTP/1.0 predates both requirements.\n\n**Where the values come from, and what that costs on HTTP/3.** A capture records the request target as the URI these versions reassemble. Over HTTP/2 the authority in it is the `:authority` and nothing else — the library this proxy uses builds it from that pseudo-header alone and never reads `Host`. **Over HTTP/3 it is not**: that library takes the authority from the `Host` field when both are present, and rejects the request at the transport when the two differ as strings. So no HTTP/3 mismatch this proxy captured itself can reach this rule, and its HTTP/3 findings are for captures written by other tools and read back through `lint-captures` — while the same transport's byte comparison is itself a reading of RFC 9114's \"same value\" that agrees with this rule's. The `Host` field is read as octets rather than through a UTF-8 decode, so a value carrying `obs-text` is compared rather than skipped."
+        "Reports a request whose `Host` header field names another authority than the one its target carries: the `:authority` pseudo-header field of an HTTP/2 or HTTP/3 request, and the absolute-form request-target of an HTTP/1.1 one.\n\n**Over HTTP/1.1 the requirement is RFC 9112 §3.2's**: \"If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its \\\"@\\\" delimiter\". An absolute-form target is the target URI (§3.3), and every recipient takes the authority from it and ignores `Host` (§3.2.2) — so a component that reads only `Host` serves the request from a site the client did not name, the same disagreement the later versions forbid. The finding is `host_conflicting`. An absolute-form target is compared, and so is a CONNECT's authority-form one; an origin-form target has no authority of its own. A CONNECT's request-target always carries a port, which RFC 9112 §3.2.3 has the client add when the target URI elides the scheme's default, so a `Host` that is the target without `:80` or `:443` is the target URI's authority itself — RFC 9110 §9.3.6's own example is `CONNECT server.example.com:80` with `Host: server.example.com` — and any other difference is reported as for an absolute-form target: a `Host` naming the proxy rather than the tunnel's destination, or another port. A `Host` that scheme-based normalization makes the target's is not that error: nothing is misrouted by a spelling. It is reported as `host_value_conflicting`, a `warn`, because \"identical\" names no normalization, as the HTTP/3 entry below does for \"the same value\".\n\n**Over HTTP/2 and HTTP/3 two documents state this requirement, and neither is a copy of the other.** RFC 9113 §8.3.1: \"Clients MUST NOT generate a request with a Host header field that differs from the \\\":authority\\\" pseudo-header field.\" — followed by what such a message costs: \"A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the \\\":authority\\\" pseudo-header field.\" RFC 9114 §4.3.1 puts it as a property of the request: \"If both fields are present, they MUST contain the same value.\" A mismatch is a routing disagreement inside one message — whichever field a recipient trusts decides which resource it serves, which is why this shape turns up in request-smuggling and cache-poisoning reports. Each finding is worded from the document that governs the version it was found on.\n\n**The two versions do not define the comparison the same way, and this rule does not harmonise them.** RFC 9113 continues: \"The values of fields need to be normalized to compare them (see Section 6.2 of [RFC3986]). An origin server can apply any normalization method, whereas other servers MUST perform scheme-based normalization (see Section 6.2.3 of [RFC3986]) of the two fields.\" RFC 9114 asks for the same value and names no normalization — the word appears nowhere in that document. So over **HTTP/2** two values that normalization makes one authority are the same value and are not reported, while over **HTTP/3** they are reported, with the finding printing the normal form both share and saying which sentence decided it. A difference no normalization removes is reported on both.\n\n**What scheme-based normalization is here.** RFC 9110 §4.2.3 is where the steps for an \"http\" or \"https\" URI are written down, and this rule performs the three that can apply to an authority: a port equal to the scheme's default is omitted, the host is compared without regard to case, and a percent-encoded octet standing for an unreserved character is decoded (\"Characters other than those in the 'reserved' set are equivalent to their percent-encoded octets\"). The fourth step is about a path component, which an authority does not have. So over HTTP/2 `example.com:443` and `example.com` on an `https` request are one authority, and so are `Example.COM` and `example.com`, and `exam%70le.com` and `example.com`.\n\n**A userinfo is no part of what either field names.** RFC 9110 §7.2 has `Host` repeat the target's authority \"excluding any userinfo subcomponent\", and that holds in every version, so both are compared without one. A `Host` carrying a userinfo is `host_userinfo_forbidden`'s finding, for that value, and is not reported a second time as a disagreement. An `:authority` may carry one where both later versions allow it, under a scheme other than \"http\" and \"https\", and the `Host` that matches it is the authority without it. Where a userinfo does appear under `http` or `https`, `http2_pseudo_headers_valid` reports it; the HTTP/3 pseudo-header rule does not check it today.\n\n**An empty `Host` beside an `:authority`** is a difference like any other and is reported on both versions. RFC 9114 §4.3.1 also states it outright — \"If these fields are present, they MUST NOT be empty\" — though that sentence's antecedent is a request whose `:scheme` identifies a scheme with a mandatory authority component, which a CONNECT does not send.\n\n**Not reported, because the two fields are not both there.** A request whose target carries no authority is nothing to compare against, and whether it should have carried one is a question about the pseudo-header itself — `http2_pseudo_headers_valid` and `http3_pseudo_headers_valid` own it. A request with no `Host` field is the other half of §4.3.1's either-or and is `host_header`'s question. A request with **two** `Host` field lines names no single authority: `Host` is not a list field, so RFC 9110 §5.3 forbids the repetition and `host_header` reports the message.\n\n**Not reported: an asterisk-form OPTIONS.** The capture records the target as the string form of a URI rebuilt from the pseudo-headers, and a `:path` of `*` leaves no delimiter before it — `https://example.com*` is what both an `OPTIONS *` for `example.com` and an origin whose name ends in `*` come back as, since `*` is a `sub-delims` character a `reg-name` admits. An `OPTIONS` whose recorded authority ends in `*` is therefore left alone rather than reported for a difference the capture invented.\n\n**Not reported: whether either value is a well-formed authority.** `Host = uri-host [ \":\" port ]` is `host_header`'s check, and the `:authority`'s shape — its userinfo, and the port a CONNECT must name — belongs to the pseudo-header rule for each version. This rule asks only whether the two agree, so two values that are equally malformed agree and are silent here.\n\n**Scope and version.** HTTP/1.1 and later minor versions, where the target is in absolute-form or is a CONNECT's authority-form, and HTTP/2 and HTTP/3, which have an `:authority` (RFC 9110 §7.2). HTTP/1.0 predates both requirements.\n\n**Where the values come from, and what that costs on HTTP/3.** A capture records the request target as the URI these versions reassemble. Over HTTP/2 the authority in it is the `:authority` and nothing else — the library this proxy uses builds it from that pseudo-header alone and never reads `Host`. **Over HTTP/3 it is not**: that library takes the authority from the `Host` field when both are present, and rejects the request at the transport when the two differ as strings. So no HTTP/3 mismatch this proxy captured itself can reach this rule, and its HTTP/3 findings are for captures written by other tools and read back through `lint-captures` — while the same transport's byte comparison is itself a reading of RFC 9114's \"same value\" that agrees with this rule's. The `Host` field is read as octets rather than through a UTF-8 decode, so a value carrying `obs-text` is compared rather than skipped."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -194,6 +194,16 @@ impl RuleMeta for HostAndAuthorityConsistent {
             },
             Example {
                 compliance: Compliance::Compliant,
+                label: Some("HTTP/1.1: RFC 9110 § 9.3.6's CONNECT, whose Host is the target URI's authority with the default port elided"),
+                snippet: "CONNECT server.example.com:80 HTTP/1.1\nHost: server.example.com",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("HTTP/1.1: a CONNECT whose Host names another authority than the tunnel's destination"),
+                snippet: "CONNECT localhost:8443 HTTP/1.1\nHost: 127.0.0.1:3128",
+            },
+            Example {
+                compliance: Compliance::Compliant,
                 label: Some("A CONNECT's authority-form target, matched exactly"),
                 snippet: ":method: CONNECT\n:authority: example.com:443\nhost: example.com:443",
             },
@@ -253,8 +263,9 @@ impl Rule for HostAndAuthorityConsistent {
             // The scheme is what marks an absolute-form target, and it decides
             // which port normalization elides. A CONNECT's authority-form target
             // carries none, which is why this is an `Option` rather than a
-            // default, and RFC 9110 § 9.3.6's own example writes that target's
-            // `Host` without its port, so it is not compared over HTTP/1.1.
+            // default. Its target is still the target URI's authority, and
+            // § 3.2 holds `Host` to it, less the default port § 3.2.3 has the
+            // request-target add (below).
             //
             // A version deriving from no production names no syntax --
             // `http_version_syntax`'s finding rather than a third answer here.
@@ -266,9 +277,12 @@ impl Rule for HostAndAuthorityConsistent {
             let parsed = crate::http_version::parse(&tx.request.version).ok()?;
             let scheme = crate::helpers::scheme::scheme_authority_marker(&tx.request.uri)
                 .map(|marker| &tx.request.uri[..marker]);
+            // The method token is case-sensitive, so only `CONNECT` sends an
+            // authority-form target.
+            let connect = tx.request.method == "CONNECT";
             let version = match parsed.major {
                 2 | 3 => parsed.major,
-                1 if parsed.minor >= 1 && scheme.is_some() => 1,
+                1 if parsed.minor >= 1 && (scheme.is_some() || connect) => 1,
                 _ => return None,
             };
 
@@ -384,10 +398,17 @@ impl Rule for HostAndAuthorityConsistent {
             //
             // cite(RFC 9114 § 4.3.1): "If the :scheme pseudo-header field identifies a scheme that has a mandatory authority component (including "http" and "https"), the request MUST contain either an :authority pseudo-header field or a Host header field."
             // cite(RFC 9114 § 4.3.1): "If these fields are present, they MUST NOT be empty."
+            // What the HTTP/1.1 findings call the target.
+            let authority_form = connect && scheme.is_none();
+            let target_form = if authority_form {
+                "CONNECT's authority-form target"
+            } else {
+                "absolute-form target"
+            };
             if host.is_empty() {
                 return match version {
                     1 => violation(&HOST_CONFLICTING, format!(
-                        "The request's Host field value is empty while its absolute-form target names '{}': a target that carries an authority is repeated in Host, and an empty one is what a target without one is sent with",
+                        "The request's Host field value is empty while its {target_form} names '{}': a target that carries an authority is repeated in Host, and an empty one is what a target without one is sent with",
                         shown_in_finding(&authority)
                     )),
                     _ => violation(&AUTHORITY_CONFLICTING, format!(
@@ -395,6 +416,23 @@ impl Rule for HostAndAuthorityConsistent {
                         shown_in_finding(&authority)
                     )),
                 };
+            }
+
+            // A CONNECT's request-target is the target URI's host and port with
+            // the scheme's default port added where the URI elided it, so a
+            // `Host` that is the target less `:80` or `:443` repeats the target
+            // URI's authority exactly. Which scheme the client meant is not in
+            // the message, and either default is one a target URI elides.
+            //
+            // cite(RFC 9112 § 3.2.3): "The client obtains the host and port from the target URI's authority component, except that it sends the scheme's default port if the target URI elides the port."
+            // cite(RFC 9112 § 3.3): "If the request-target is in authority-form, the target URI's authority component is the request-target."
+            let connect_elided_default = version == 1
+                && authority_form
+                && [":80", ":443"]
+                    .iter()
+                    .any(|port| authority.strip_suffix(port) == Some(host));
+            if connect_elided_default {
+                return None;
             }
 
             match Self::compare(&authority, host, scheme) {
@@ -425,7 +463,7 @@ impl Rule for HostAndAuthorityConsistent {
                 // cite(RFC 9112 § 3.2): "If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its "@" delimiter (Section 4.2 of [HTTP])."
                 Comparison::NormalizationApart => match version {
                     1 => violation(&HOST_VALUE_CONFLICTING, format!(
-                        "The absolute-form target names the authority '{}' and Host is '{}': one authority only after scheme-based normalization, which puts both in the normal form '{}'. HTTP/1.1 asks for a Host identical to the target's authority and names no normalization; nothing is routed elsewhere, but a recipient comparing the two as written sees two values",
+                        "The {target_form} names the authority '{}' and Host is '{}': one authority only after scheme-based normalization, which puts both in the normal form '{}'. HTTP/1.1 asks for a Host identical to the target's authority and names no normalization; nothing is routed elsewhere, but a recipient comparing the two as written sees two values",
                         shown_in_finding(&authority),
                         shown_in_finding(host),
                         shown_in_finding(&crate::helpers::authority::normal_form(&authority, scheme))
@@ -451,6 +489,14 @@ impl Rule for HostAndAuthorityConsistent {
                 // cite(RFC 9113 § 8.3.1): "Clients MUST NOT generate a request with a Host header field that differs from the ":authority" pseudo-header field."
                 // cite(RFC 9113 § 8.3.1): "A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field."
                 // cite(RFC 9114 § 4.3.1): "If both fields are present, they MUST contain the same value."
+                // A CONNECT asks for a tunnel to the request-target, so the
+                // recipient that disagrees with `Host` is one reading it.
+                // cite(RFC 9110 § 9.3.6): "The CONNECT method requests that the recipient establish a tunnel to the destination origin server identified by the request target and, if successful, thereafter restrict its behavior to blind forwarding of data, in both directions, until the tunnel is closed."
+                Comparison::Different if version == 1 && authority_form => violation(&HOST_CONFLICTING, format!(
+                    "The CONNECT asks for a tunnel to '{}' and Host names '{}': a client must send a Host identical to the target URI's authority, which differs from the request-target at most by the default port the request-target adds, and the recipient tunnels to the request-target, so anything reading Host takes this tunnel for one to another authority",
+                    shown_in_finding(&authority),
+                    shown_in_finding(host)
+                )),
                 Comparison::Different if version == 1 => violation(&HOST_CONFLICTING, format!(
                     "The absolute-form target names the authority '{}' and Host names '{}': a client must send a Host identical to its target's authority, and a recipient takes the target's and ignores Host, so anything reading Host sends this request elsewhere",
                     shown_in_finding(&authority),
@@ -487,8 +533,19 @@ mod tests {
     /// non-list field is a case the rule stands down on, and a value carrying
     /// `obs-text` is not a string any Rust source file can stand in for.
     fn check(version: &str, uri: &str, host_lines: &[&[u8]]) -> Option<Violation> {
+        check_method("GET", version, uri, host_lines)
+    }
+
+    /// [`check`] for a request whose method is `method`.
+    fn check_method(
+        method: &str,
+        version: &str,
+        uri: &str,
+        host_lines: &[&[u8]],
+    ) -> Option<Violation> {
         let rule = HostAndAuthorityConsistent;
         let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.method = method.into();
         tx.request.version = version.into();
         tx.request.uri = uri.into();
         tx.request.headers = hyper::HeaderMap::new();
@@ -505,6 +562,58 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         )
+    }
+
+    /// **A CONNECT over HTTP/1.1 holds `Host` to its authority-form target.**
+    /// RFC 9112 § 3.2.3 has the request-target add the scheme's default port
+    /// where the target URI elided it, so `Host` may be the target less `:80`
+    /// or `:443`, and nothing else: ffmpeg's `Host` naming the proxy, another
+    /// port, or a port no scheme defaults to left off are the target URI's
+    /// authority repeated wrongly. A case difference is one authority in two
+    /// spellings, as for an absolute-form target.
+    #[rstest]
+    #[case("localhost:46353", "127.0.0.1:39263", Some("host_conflicting"))]
+    #[case("example.com:443", "example.com:8443", Some("host_conflicting"))]
+    #[case("example.com:8443", "example.com", Some("host_conflicting"))]
+    #[case("Example.COM:443", "example.com:443", Some("host_value_conflicting"))]
+    #[case("example.com:443", "example.com:443", None)]
+    #[case("example.com:80", "example.com", None)]
+    #[case("example.com:443", "example.com", None)]
+    #[case("[::1]:443", "[::1]", None)]
+    fn a_connect_holds_host_to_its_authority_form_target(
+        #[case] target: &str,
+        #[case] host: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let rule = HostAndAuthorityConsistent;
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.method = "CONNECT".into();
+        tx.request.version = "HTTP/1.1".into();
+        tx.request.uri = target.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[("host", host)]);
+        let found = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert_eq!(
+            found.as_ref().map(|v| v.violation.as_str()),
+            expected,
+            "{found:?}"
+        );
+        if let Some(v) = found.filter(|v| v.violation == "host_conflicting") {
+            assert!(v.message.contains("tunnel"), "{}", v.message);
+        }
+        // An HTTP/1.0 CONNECT predates both requirements.
+        tx.request.version = "HTTP/1.0".into();
+        assert!(crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .is_none());
     }
 
     /// The same octets are the same authority under either document's reading.
@@ -842,7 +951,7 @@ mod tests {
 
             // An HTTP/1.1 example is a request-line and its `Host`, asserted on
             // that version alone.
-            if let Some(("GET", rest)) = example
+            if let Some((method @ ("GET" | "CONNECT"), rest)) = example
                 .snippet
                 .lines()
                 .next()
@@ -854,7 +963,7 @@ mod tests {
                     .lines()
                     .find_map(|l| l.strip_prefix("Host: "))
                     .expect("every example carries a host line");
-                let violation = check(version, target, &[host.as_bytes()]);
+                let violation = check_method(method, version, target, &[host.as_bytes()]);
                 match example.compliance {
                     Compliance::Compliant => {
                         assert!(violation.is_none(), "{}: {violation:?}", example.snippet)

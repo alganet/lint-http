@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Reports a request whose `Host` header field names another authority than the one its target carries: the `:authority` pseudo-header field of an HTTP/2 or HTTP/3 request, and the absolute-form request-target of an HTTP/1.1 one.
 
-**Over HTTP/1.1 the requirement is RFC 9112 §3.2's**: "If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its \"@\" delimiter". An absolute-form target is the target URI (§3.3), and every recipient takes the authority from it and ignores `Host` (§3.2.2) — so a component that reads only `Host` serves the request from a site the client did not name, the same disagreement the later versions forbid. The finding is `host_conflicting`. Only an absolute-form target is compared: an origin-form one has no authority of its own, and a CONNECT's authority-form target is not held to it, as RFC 9110 §9.3.6's own example — `CONNECT server.example.com:80` with `Host: server.example.com` — shows. A `Host` that scheme-based normalization makes the target's is not that error: nothing is misrouted by a spelling. It is reported as `host_value_conflicting`, a `warn`, because "identical" names no normalization, as the HTTP/3 entry below does for "the same value".
+**Over HTTP/1.1 the requirement is RFC 9112 §3.2's**: "If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its \"@\" delimiter". An absolute-form target is the target URI (§3.3), and every recipient takes the authority from it and ignores `Host` (§3.2.2) — so a component that reads only `Host` serves the request from a site the client did not name, the same disagreement the later versions forbid. The finding is `host_conflicting`. An absolute-form target is compared, and so is a CONNECT's authority-form one; an origin-form target has no authority of its own. A CONNECT's request-target always carries a port, which RFC 9112 §3.2.3 has the client add when the target URI elides the scheme's default, so a `Host` that is the target without `:80` or `:443` is the target URI's authority itself — RFC 9110 §9.3.6's own example is `CONNECT server.example.com:80` with `Host: server.example.com` — and any other difference is reported as for an absolute-form target: a `Host` naming the proxy rather than the tunnel's destination, or another port. A `Host` that scheme-based normalization makes the target's is not that error: nothing is misrouted by a spelling. It is reported as `host_value_conflicting`, a `warn`, because "identical" names no normalization, as the HTTP/3 entry below does for "the same value".
 
 **Over HTTP/2 and HTTP/3 two documents state this requirement, and neither is a copy of the other.** RFC 9113 §8.3.1: "Clients MUST NOT generate a request with a Host header field that differs from the \":authority\" pseudo-header field." — followed by what such a message costs: "A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the \":authority\" pseudo-header field." RFC 9114 §4.3.1 puts it as a property of the request: "If both fields are present, they MUST contain the same value." A mismatch is a routing disagreement inside one message — whichever field a recipient trusts decides which resource it serves, which is why this shape turns up in request-smuggling and cache-poisoning reports. Each finding is worded from the document that governs the version it was found on.
 
@@ -28,7 +28,7 @@ Reports a request whose `Host` header field names another authority than the one
 
 **Not reported: whether either value is a well-formed authority.** `Host = uri-host [ ":" port ]` is `host_header`'s check, and the `:authority`'s shape — its userinfo, and the port a CONNECT must name — belongs to the pseudo-header rule for each version. This rule asks only whether the two agree, so two values that are equally malformed agree and are silent here.
 
-**Scope and version.** HTTP/1.1 and later minor versions, where the target is in absolute-form, and HTTP/2 and HTTP/3, which have an `:authority` (RFC 9110 §7.2). HTTP/1.0 predates both requirements.
+**Scope and version.** HTTP/1.1 and later minor versions, where the target is in absolute-form or is a CONNECT's authority-form, and HTTP/2 and HTTP/3, which have an `:authority` (RFC 9110 §7.2). HTTP/1.0 predates both requirements.
 
 **Where the values come from, and what that costs on HTTP/3.** A capture records the request target as the URI these versions reassemble. Over HTTP/2 the authority in it is the `:authority` and nothing else — the library this proxy uses builds it from that pseudo-header alone and never reads `Host`. **Over HTTP/3 it is not**: that library takes the authority from the `Host` field when both are present, and rejects the request at the transport when the two differ as strings. So no HTTP/3 mismatch this proxy captured itself can reach this rule, and its HTTP/3 findings are for captures written by other tools and read back through `lint-captures` — while the same transport's byte comparison is itself a reading of RFC 9114's "same value" that agrees with this rule's. The `Host` field is read as octets rather than through a UTF-8 decode, so a value carrying `obs-text` is compared rather than skipped.
 
@@ -100,6 +100,20 @@ host: exam%70le.com
 :authority: example.com:443
 :path: /resource
 host: example.com
+```
+
+### ✅ Good HTTP/1.1: RFC 9110 § 9.3.6's CONNECT, whose Host is the target URI's authority with the default port elided
+
+```http
+CONNECT server.example.com:80 HTTP/1.1
+Host: server.example.com
+```
+
+### ❌ Bad HTTP/1.1: a CONNECT whose Host names another authority than the tunnel's destination
+
+```http
+CONNECT localhost:8443 HTTP/1.1
+Host: 127.0.0.1:3128
 ```
 
 ### ✅ Good A CONNECT's authority-form target, matched exactly
