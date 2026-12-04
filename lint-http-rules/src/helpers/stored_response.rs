@@ -580,13 +580,55 @@ pub fn responses_since_invalidation(
 /// A `HEAD` answer carrying neither validator matches in none, and stales
 /// the entry: the sentence asks for a match and there is none to find. What
 /// a caller loses by that reading is a finding, never a false one.
+///
+/// **An entry that is a `304` is compared as the response it refreshed.** A
+/// `304` is stored as nothing of its own: § 4.3.4 has the stored response it
+/// validated take the fields it carries, and keep the rest — the
+/// `Content-Length` a `304` does not send among them. Read off the `304`'s
+/// own header section, every `HEAD` stating a length differed from a stored
+/// response that stated none, and a fresh entry refreshed by a `304` and then
+/// confirmed by a `HEAD` of the same length read as stale.
 // cite(RFC 9111 § 4.3.5): "When a cache makes an inbound HEAD request for a target URI and receives a 200 (OK) response, the cache SHOULD update or invalidate each of its stored GET responses that could have been chosen for that request (see Section 4.1)."
 // cite(RFC 9111 § 4.3.5): "For each of the stored responses that could have been chosen, if the stored response and HEAD response have matching values for any received validator fields (ETag and Last-Modified) and, if the HEAD response has a Content-Length header field, the value of Content-Length matches that of the stored response, the cache SHOULD update the stored response as described below; otherwise, the cache SHOULD consider the stored response to be stale."
+// cite(RFC 9111 § 4.3.4): "For each stored response identified, the cache MUST update its header fields with the header fields provided in the 304 (Not Modified) response, as per Section 3.2."
 pub fn staled_by_a_head(
     history: &crate::transaction_history::TransactionHistory,
     entry: &crate::http_transaction::HttpTransaction,
     stored: &crate::http_transaction::ResponseInfo,
 ) -> bool {
+    let refreshed = (stored.status == 304)
+        .then(|| {
+            history
+                .responses()
+                .skip_while(|(past, _)| past.id != entry.id)
+                .skip(1)
+                // A `304` answers a request that would otherwise have been
+                // answered `200`, and nothing else, so the response it
+                // refreshed is a `200`, read to its end.
+                // cite(RFC 9110 § 15.4.5): "The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false."
+                .find(|(past, resp)| {
+                    past.request.method == "GET"
+                        && resp.status == 200
+                        && !resp.body_interrupted
+                        && selecting_fields_match(
+                            &past.request.headers,
+                            &resp.headers,
+                            &entry.request.headers,
+                        )
+                })
+        })
+        .flatten()
+        .map(|(_, validated)| {
+            let mut headers = validated.headers.clone();
+            for name in stored.headers.keys() {
+                headers.remove(name);
+                for value in stored.headers.get_all(name) {
+                    headers.append(name.clone(), value.clone());
+                }
+            }
+            headers
+        });
+    let stored_headers = refreshed.as_ref().unwrap_or(&stored.headers);
     let value = |headers: &hyper::HeaderMap, name: &str| {
         super::headers::field_lines_as_written(headers, name)
             .into_iter()
@@ -596,10 +638,10 @@ pub fn staled_by_a_head(
     let matches = |head: &crate::http_transaction::ResponseInfo| {
         let validator = ["etag", "last-modified"].into_iter().any(|name| {
             value(&head.headers, name)
-                .is_some_and(|v| value(&stored.headers, name).as_ref() == Some(&v))
+                .is_some_and(|v| value(stored_headers, name).as_ref() == Some(&v))
         });
         let length = value(&head.headers, "content-length")
-            .is_none_or(|v| value(&stored.headers, "content-length").as_ref() == Some(&v));
+            .is_none_or(|v| value(stored_headers, "content-length").as_ref() == Some(&v));
         validator && length
     };
     history
@@ -759,6 +801,56 @@ mod tests {
         } else {
             vec![entry.clone(), head]
         };
+        let history = crate::transaction_history::TransactionHistory::from_transactions(held);
+        let stored = entry.response.as_ref().expect("a response");
+        assert_eq!(super::staled_by_a_head(&history, &entry, stored), stale);
+    }
+
+    /// An entry that is a `304` is the `200` it refreshed with the `304`'s
+    /// fields laid over it (RFC 9111 § 4.3.4), so a `HEAD` stating that
+    /// `200`'s length matches it, and one stating another length does not.
+    /// With no `200` before the `304`, the `304`'s own fields are all there is.
+    #[rstest::rstest]
+    #[case::the_length_the_refreshed_200_stated(true, "11", false)]
+    #[case::another_length(true, "12", true)]
+    #[case::no_200_before_the_304(false, "11", true)]
+    fn a_304_entry_is_the_response_it_refreshed(
+        #[case] refreshed_first: bool,
+        #[case] head_length: &str,
+        #[case] stale: bool,
+    ) {
+        let at = |method: &str, status: u16, headers: &[(&str, &str)], s: i64| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(status, headers);
+            tx.request.method = method.to_string();
+            tx.timestamp += jiff::SignedDuration::from_secs(s);
+            tx
+        };
+        let whole = at(
+            "GET",
+            200,
+            &[
+                ("etag", "\"v1\""),
+                ("content-length", "11"),
+                ("cache-control", "max-age=120"),
+            ],
+            0,
+        );
+        let entry = at(
+            "GET",
+            304,
+            &[("etag", "\"v1\""), ("cache-control", "max-age=120")],
+            2,
+        );
+        let head = at(
+            "HEAD",
+            200,
+            &[("etag", "\"v1\""), ("content-length", head_length)],
+            4,
+        );
+        let mut held = vec![head, entry.clone()];
+        if refreshed_first {
+            held.push(whole);
+        }
         let history = crate::transaction_history::TransactionHistory::from_transactions(held);
         let stored = entry.response.as_ref().expect("a response");
         assert_eq!(super::staled_by_a_head(&history, &entry, stored), stale);

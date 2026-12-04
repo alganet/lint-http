@@ -11119,20 +11119,6 @@ sources:
       line: 160
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 681
-  - label: cached_validators_reused (5)
-    section: § 15.4.5
-    snippet: The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false.
-    cited_by:
-    - file: lint-http-rules/src/rules/cached_validators_reused.rs
-      line: 157
-    - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1349
-    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
-      line: 260
-    - file: lint-http-rules/src/rules/status_304_required_fields.rs
-      line: 160
-    - file: lint-http-rules/src/violations/status.rs
-      line: 902
   - label: challenge
     section: § 11.7.1
     snippet: 'Proxy-Authenticate = #challenge'
@@ -14692,16 +14678,32 @@ sources:
     - file: lint-http-rules/src/helpers/status.rs
       line: 73
   - label: lint-http-rules/src/helpers/stored_response.rs
+    section: § 15.4.5
+    snippet: The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false.
+    cited_by:
+    - file: lint-http-rules/src/helpers/stored_response.rs
+      line: 608
+    - file: lint-http-rules/src/rules/cached_validators_reused.rs
+      line: 157
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 1349
+    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
+      line: 260
+    - file: lint-http-rules/src/rules/status_304_required_fields.rs
+      line: 160
+    - file: lint-http-rules/src/violations/status.rs
+      line: 902
+  - label: lint-http-rules/src/helpers/stored_response.rs (2)
     section: § 8.8
     snippet: In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 80
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 705
+      line: 747
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 269
-  - label: lint-http-rules/src/helpers/stored_response.rs (2)
+  - label: lint-http-rules/src/helpers/stored_response.rs (3)
     section: § 9.2.3
     snippet: For a cache to store and use a response, the associated method needs to explicitly allow caching and to detail under what conditions a response can be used to satisfy subsequent requests; a method definition that does not do so cannot be cached.
     cited_by:
@@ -14711,19 +14713,19 @@ sources:
       line: 289
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 222
-  - label: lint-http-rules/src/helpers/stored_response.rs (3)
+  - label: lint-http-rules/src/helpers/stored_response.rs (4)
     section: § 9.2.3
     snippet: This specification defines caching semantics for GET, HEAD, and POST
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 142
-  - label: lint-http-rules/src/helpers/stored_response.rs (4)
+  - label: lint-http-rules/src/helpers/stored_response.rs (5)
     section: § 9.3.3
     snippet: A cached POST response can be reused to satisfy a later GET or HEAD request. In contrast, a POST request cannot be satisfied by a cached POST response because POST is potentially unsafe; see Section 4 of [CACHING].
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 112
-  - label: lint-http-rules/src/helpers/stored_response.rs (5)
+  - label: lint-http-rules/src/helpers/stored_response.rs (6)
     section: § 9.3.3
     snippet: Responses to POST requests are only cacheable when they include explicit freshness information (see Section 4.2.1 of [CACHING]) and a Content-Location header field that has the same value as the POST's target URI (Section 8.7).
     cited_by:
@@ -14735,7 +14737,7 @@ sources:
       line: 223
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 179
-  - label: lint-http-rules/src/helpers/stored_response.rs (6)
+  - label: lint-http-rules/src/helpers/stored_response.rs (7)
     section: § 9.3.7
     snippet: Responses to the OPTIONS method are not cacheable.
     cited_by:
@@ -17145,16 +17147,6 @@ sources:
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 604
   - label: content_security_policy_nonce_valid
-    section: § 4.3.4
-    snippet: For each stored response identified, the cache MUST update its header fields with the header fields provided in the 304 (Not Modified) response, as per Section 3.2.
-    cited_by:
-    - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
-      line: 105
-    - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
-      line: 216
-    - file: lint-http-rules/src/rules/vary_consistent.rs
-      line: 83
-  - label: content_security_policy_nonce_valid (2)
     section: § 4.3.5
     snippet: If a cache updates a stored response with the metadata provided in a HEAD response, the cache MUST use the header fields provided in the HEAD response to update the stored response (see Section 3.2).
     cited_by:
@@ -17658,55 +17650,67 @@ sources:
       line: 516
   - label: lint-http-rules/src/helpers/stored_response.rs (19)
     section: § 4.3.4
+    snippet: For each stored response identified, the cache MUST update its header fields with the header fields provided in the 304 (Not Modified) response, as per Section 3.2.
+    cited_by:
+    - file: lint-http-rules/src/helpers/stored_response.rs
+      line: 593
+    - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
+      line: 105
+    - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
+      line: 216
+    - file: lint-http-rules/src/rules/vary_consistent.rs
+      line: 83
+  - label: lint-http-rules/src/helpers/stored_response.rs (20)
+    section: § 4.3.4
     snippet: When a cache receives a 304 (Not Modified) response, it needs to identify stored responses that are suitable for updating with the new information provided, and then do so.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 438
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
       line: 168
-  - label: lint-http-rules/src/helpers/stored_response.rs (20)
+  - label: lint-http-rules/src/helpers/stored_response.rs (21)
     section: § 4.3.5
     snippet: For each of the stored responses that could have been chosen, if the stored response and HEAD response have matching values for any received validator fields (ETag and Last-Modified) and, if the HEAD response has a Content-Length header field, the value of Content-Length matches that of the stored response, the cache SHOULD update the stored response as described below; otherwise, the cache SHOULD consider the stored response to be stale.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 584
-  - label: lint-http-rules/src/helpers/stored_response.rs (21)
+      line: 592
+  - label: lint-http-rules/src/helpers/stored_response.rs (22)
     section: § 4.3.5
     snippet: When a cache makes an inbound HEAD request for a target URI and receives a 200 (OK) response, the cache SHOULD update or invalidate each of its stored GET responses that could have been chosen for that request (see Section 4.1).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 583
-  - label: lint-http-rules/src/helpers/stored_response.rs (22)
+      line: 591
+  - label: lint-http-rules/src/helpers/stored_response.rs (23)
     section: § 4.4
     snippet: A "non-error response" is one with a 2xx (Successful) or 3xx (Redirection) status code.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 550
-  - label: lint-http-rules/src/helpers/stored_response.rs (23)
+  - label: lint-http-rules/src/helpers/stored_response.rs (24)
     section: § 4.4
     snippet: A cache MAY invalidate other URIs when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown). In particular, the URI(s) in the Location and Content-Location response header fields (if present)
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 635
-  - label: lint-http-rules/src/helpers/stored_response.rs (24)
+      line: 677
+  - label: lint-http-rules/src/helpers/stored_response.rs (25)
     section: § 4.4
     snippet: A cache MUST invalidate the target URI (Section 7.1 of [HTTP]) when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 549
-  - label: lint-http-rules/src/helpers/stored_response.rs (25)
+  - label: lint-http-rules/src/helpers/stored_response.rs (26)
     section: § 4.4
     snippet: However, a cache MUST NOT trigger an invalidation under these conditions if the origin (Section 4.3.1 of [HTTP]) of the URI to be invalidated differs from that of the target URI (Section 7.1 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 636
-  - label: lint-http-rules/src/helpers/stored_response.rs (26)
+      line: 678
+  - label: lint-http-rules/src/helpers/stored_response.rs (27)
     section: § 4.4
     snippet: in need of a mandatory validation before they can be sent in response to a subsequent request
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 79
-  - label: lint-http-rules/src/helpers/stored_response.rs (27)
+  - label: lint-http-rules/src/helpers/stored_response.rs (28)
     section: § 5.2.1.1
     snippet: The max-age request directive indicates that the client prefers a response whose age is less than or equal to the specified number of seconds.
     cited_by:
@@ -17714,13 +17718,13 @@ sources:
       line: 519
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 503
-  - label: lint-http-rules/src/helpers/stored_response.rs (28)
+  - label: lint-http-rules/src/helpers/stored_response.rs (29)
     section: § 5.2.1.3
     snippet: The min-fresh request directive indicates that the client prefers a response whose freshness lifetime is no less than its current age plus the specified time in seconds.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 520
-  - label: lint-http-rules/src/helpers/stored_response.rs (29)
+  - label: lint-http-rules/src/helpers/stored_response.rs (30)
     section: § 5.2.1.4
     snippet: The no-cache request directive indicates that the client prefers a stored response not be used to satisfy the request without successful validation on the origin server.
     cited_by:
@@ -17728,7 +17732,7 @@ sources:
       line: 493
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 561
-  - label: lint-http-rules/src/helpers/stored_response.rs (30)
+  - label: lint-http-rules/src/helpers/stored_response.rs (31)
     section: § 5.2.1.5
     snippet: The no-store request directive indicates that a cache MUST NOT store any part of either this request or any response to it.
     cited_by:
@@ -17740,7 +17744,7 @@ sources:
       line: 225
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 160
-  - label: lint-http-rules/src/helpers/stored_response.rs (31)
+  - label: lint-http-rules/src/helpers/stored_response.rs (32)
     section: § 5.3
     snippet: A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired").
     cited_by:
@@ -17758,7 +17762,7 @@ sources:
       line: 355
     - file: lint-http-rules/src/violations/expires.rs
       line: 182
-  - label: lint-http-rules/src/helpers/stored_response.rs (32)
+  - label: lint-http-rules/src/helpers/stored_response.rs (33)
     section: § 5.4
     snippet: The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request
     cited_by:
