@@ -190,17 +190,32 @@ impl Rule for CacheControlPresent {
 /// and a `Last-Modified` after `Date` is `last_modified_conflicting`'s finding,
 /// with no interval to take a fraction of. "Up to", since the sentence
 /// encourages a cache to stay at or under the fraction and sets no floor.
+///
+/// **A tenth under one second is said as one.** Lifetimes are counted in
+/// whole seconds, so an interval under ten gives none, and the sentence used
+/// to say "for up to 0 seconds", which reads as no reuse at all and was
+/// printed as if it were a reuse. An interval of nothing, a page stamped
+/// modified the moment it was sent, is said for what it is: the typical
+/// setting leaves a cache nothing to reuse it for without asking.
 // cite(RFC 9111 § 4.2.2): "If the response has a Last-Modified header field (Section 8.8.2 of [HTTP]), caches are encouraged to use a heuristic expiration value that is no more than some fraction of the interval since that time. A typical setting of this fraction might be 10%."
 fn heuristic_reach(headers: &hyper::HeaderMap) -> Option<String> {
     let modified = crate::http_date::header_timestamp(headers, "last-modified")?;
     let date = crate::http_date::header_timestamp(headers, "date")?;
     let since = date.duration_since(modified).as_secs();
-    (since >= 0).then(|| {
-        format!(
+    (since >= 0).then(|| match since {
+        0 => ": its Last-Modified is its Date, so a tenth of the interval between them is nothing, \
+              and a cache at that setting asks the origin again before every reuse (RFC 9111 \u{a7}4.2.2's \
+              typical setting)"
+            .to_string(),
+        1..=9 => format!(
+            ": at RFC 9111 \u{a7}4.2.2's typical setting, a tenth of the {} between its Last-Modified and its Date, a cache reuses it without asking for under a second",
+            spelled_span(since)
+        ),
+        _ => format!(
             ": at RFC 9111 \u{a7}4.2.2's typical setting, a tenth of the {} between its Last-Modified and its Date, a cache reuses it without asking for up to {}",
             spelled_span(since),
             spelled_span(since / 10)
-        )
+        ),
     })
 }
 
@@ -366,6 +381,19 @@ mod tests {
         Some("Sun, 08 Nov 2026 12:27:00 GMT"),
         Some("Sun, 08 Nov 2026 12:27:55 GMT"),
         Some("a tenth of the 55 seconds between its Last-Modified and its Date, a cache reuses it without asking for up to 5 seconds")
+    )]
+    // Under ten seconds the tenth is under one: "for up to 0 seconds" read as
+    // no reuse at all, and a dynamic page stamped modified-now read "a tenth
+    // of the 0 seconds".
+    #[case(
+        Some("Sun, 08 Nov 2026 12:27:49 GMT"),
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        Some("a tenth of the 6 seconds between its Last-Modified and its Date, a cache reuses it without asking for under a second")
+    )]
+    #[case(
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        Some("its Last-Modified is its Date, so a tenth of the interval between them is nothing, and a cache at that setting asks the origin again before every reuse")
     )]
     #[case(Some("Sun, 08 Nov 2026 12:27:00 GMT"), None, None)]
     #[case(None, Some("Sun, 08 Nov 2026 12:27:55 GMT"), None)]
