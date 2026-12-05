@@ -25,9 +25,23 @@ pub(super) fn tee(
     inner: InnerBody,
     prefix_cap: usize,
 ) -> (InnerBody, oneshot::Receiver<CapturedBody>) {
+    tee_to_client(inner, prefix_cap, None)
+}
+
+/// [`tee`] for a body written to a client connection whose [`Drain`] says when
+/// what hyper was handed has reached the socket: a failure then waits for
+/// that, however long the client takes to read, rather than one flush.
+///
+/// [`Drain`]: super::drain::Drain
+pub(super) fn tee_to_client(
+    inner: InnerBody,
+    prefix_cap: usize,
+    drain: Option<super::drain::Drain>,
+) -> (InnerBody, oneshot::Receiver<CapturedBody>) {
     let (done, rx) = oneshot::channel();
-    let body = TeeBody::new(inner, prefix_cap, done).boxed_unsync();
-    (body, rx)
+    let mut body = TeeBody::new(inner, prefix_cap, done);
+    body.drain = drain;
+    (body.boxed_unsync(), rx)
 }
 
 /// What the tee captured once the body finished streaming (or was dropped, e.g.
@@ -114,8 +128,11 @@ pub(super) struct TeeBody {
     total: u64,
     trailers: Option<HeaderMap>,
     done: Option<oneshot::Sender<CapturedBody>>,
-    /// The inner body's failure, held for one poll; see `poll_frame`.
+    /// The inner body's failure, held until what came before it is written;
+    /// see `poll_frame`.
     failed: Option<BoxError>,
+    /// The client connection's drain, where the body is written to one.
+    drain: Option<super::drain::Drain>,
 }
 
 impl TeeBody {
@@ -132,6 +149,7 @@ impl TeeBody {
             trailers: None,
             done: Some(done),
             failed: None,
+            drain: None,
         }
     }
 
@@ -174,11 +192,17 @@ impl Body for TeeBody {
         // `InnerBody` (a `BoxBody`) is `Unpin`, so `TeeBody` is `Unpin` and the
         // inner body can be polled without structural pinning.
         let this = self.get_mut();
-        if let Some(e) = this.failed.take() {
-            return Poll::Ready(Some(Err(e)));
+        if this.failed.is_some() {
+            if let Some(drain) = &this.drain {
+                std::task::ready!(drain.poll_drained(cx));
+            }
+            return Poll::Ready(this.failed.take().map(Err));
         }
         match Pin::new(&mut this.inner).poll_frame(cx) {
             Poll::Ready(Some(Ok(frame))) => {
+                if let Some(drain) = &this.drain {
+                    drain.handed();
+                }
                 if let Some(data) = frame.data_ref() {
                     let len = data.len();
                     this.total += len as u64;
@@ -202,16 +226,27 @@ impl Body for TeeBody {
             // holds fewer octets than the origin sent and this record says
             // arrived: apt resuming a cut download from 32 kB of 40, or, inside
             // a TLS tunnel, throwing its partial away and fetching it whole.
-            // Answering `Pending` once, having woken itself, lets the loop flush
-            // what it queued; the next poll hands it the failure, and the cut.
-            // One flush is what the socket takes at once: a client too slow to
-            // take it can still lose the tail of a body cut under it.
+            // Answering `Pending` lets the loop flush what it queued; a later
+            // poll hands it the failure, and the cut. Written to a client
+            // connection with a drain, the failure waits until the flush has
+            // written everything, which under a slow client takes as many
+            // flushes as the client takes reads; elsewhere (an HTTP/2
+            // client, a request body going upstream) it waits one poll,
+            // having woken itself.
             Poll::Ready(Some(Err(e))) => {
                 let malformed = malformed_framing(&*e);
                 this.finalize(false, malformed);
                 this.failed = Some(e);
-                cx.waker().wake_by_ref();
-                Poll::Pending
+                match &this.drain {
+                    Some(drain) => {
+                        std::task::ready!(drain.poll_drained(cx));
+                        Poll::Ready(this.failed.take().map(Err))
+                    }
+                    None => {
+                        cx.waker().wake_by_ref();
+                        Poll::Pending
+                    }
+                }
             }
             // End of stream: every octet the body had has been counted, and this
             // is the only exit that can say so.

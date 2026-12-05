@@ -302,6 +302,8 @@ async fn serve_tunnel<S>(
     let written = heads.clone();
     let interim = super::interim::InterimWriter::default();
     let owed = interim.clone();
+    let drain = super::drain::Drain::default();
+    let drains = drain.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
@@ -309,6 +311,7 @@ async fn serve_tunnel<S>(
         let scheme = scheme.clone();
         let mut req = written.credit(req);
         req.extensions_mut().insert(owed.clone());
+        super::drain::offer(&mut req, &drains);
         let fut: ServiceFuture = Box::pin(async move {
             handle_inner_request(req, shared, conn_metadata, scheme, tunnel)
                 .await
@@ -326,6 +329,7 @@ async fn serve_tunnel<S>(
     // body cut short upstream among them; the wrapper finishes the shutdown,
     // so an intercepted client is sent its `close_notify` whatever the end.
     let stream = super::orderly_close::OrderlyClose::new(stream);
+    let stream = super::drain::DrainTap::new(stream, drain);
     let stream = super::written_head::HeadTap::new(stream, heads, interim);
     let conn = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     tokio::pin!(conn);

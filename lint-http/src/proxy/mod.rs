@@ -6,6 +6,7 @@
 
 mod body;
 mod connect;
+mod drain;
 mod exchange;
 mod h2_stream;
 mod h3_policy;
@@ -754,11 +755,16 @@ async fn serve_connection(
     // Interim responses owed an HTTP/1.1 client, written beneath hyper.
     let interim = interim::InterimWriter::default();
     let owed = interim.clone();
+    // When what hyper was handed has reached the client's socket, for a body
+    // cut short upstream (see `drain`).
+    let drain = drain::Drain::default();
+    let drains = drain.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
         let mut req = written.credit(req);
         req.extensions_mut().insert(owed.clone());
+        drain::offer(&mut req, &drains);
         let fut: ServiceFuture = Box::pin(async move {
             handle_request(
                 req,
@@ -772,7 +778,11 @@ async fn serve_connection(
         fut
     });
 
-    let io = TokioIo::new(written_head::HeadTap::new(stream, heads, interim));
+    let io = TokioIo::new(written_head::HeadTap::new(
+        drain::DrainTap::new(stream, drain),
+        heads,
+        interim,
+    ));
     let conn = builder.serve_connection_with_upgrades(io, service);
     tokio::pin!(conn);
     tokio::select! {

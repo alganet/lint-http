@@ -133,3 +133,60 @@ async fn a_cut_body_reaches_the_client_up_to_the_cut() -> anyhow::Result<()> {
     handle.abort();
     Ok(())
 }
+
+/// The same cut under a client slower than the origin: the body is larger than
+/// the sockets between them hold, and the client starts reading only after the
+/// origin has sent its last octet and closed. Directly, the origin's kernel
+/// still delivers every octet before the close; through the proxy, whatever
+/// the proxy holds when it is handed the failure must reach the client too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_cut_body_reaches_a_slow_client_up_to_the_cut() -> anyhow::Result<()> {
+    const BIG: usize = 4 << 20;
+    let origin = TcpListener::bind("127.0.0.1:0").await?;
+    let port = origin.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = origin.accept().await {
+            tokio::spawn(async move {
+                let mut pending = Vec::new();
+                if !read_head(&mut sock, &mut pending).await {
+                    return;
+                }
+                let mut cut =
+                    format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", BIG * 2).into_bytes();
+                cut.extend(std::iter::repeat_n(b'x', BIG));
+                let _ = sock.write_all(&cut).await;
+                let _ = sock.shutdown().await;
+            });
+        }
+    });
+
+    let mut cfg = Config::default();
+    cfg.tls.enabled = false;
+    let mut temp = TempFiles::new();
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let mut short = Vec::new();
+    for _ in 0..3 {
+        let mut client = TcpStream::connect(proxy).await?;
+        client
+            .write_all(
+                format!(
+                    "GET http://127.0.0.1:{port}/big HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await?;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let n = body(&mut client, None).await?;
+        if n != BIG {
+            short.push(n);
+        }
+    }
+    assert!(
+        short.is_empty(),
+        "the origin sent {BIG} octets before it stopped; the slow client was handed {short:?}"
+    );
+
+    handle.abort();
+    Ok(())
+}

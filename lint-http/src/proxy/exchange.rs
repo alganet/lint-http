@@ -168,8 +168,11 @@ pub(super) async fn exchange(
         body,
         body_done,
         interim,
-        extensions,
+        mut extensions,
     } = req;
+    // The client connection's drain is the response body's, not the upstream
+    // request's.
+    let drain = extensions.remove::<super::drain::Drain>();
 
     let mut upstream_req = match build_upstream_request(
         &facts.method,
@@ -285,7 +288,7 @@ pub(super) async fn exchange(
     let prefix_cap = shared.cfg.general.captures_max_body_bytes;
     // Already a `ResponseBody` from both upstream branches above.
     let inner = resp.into_body();
-    let (resp_body, done_rx) = tee_body::tee(inner, prefix_cap);
+    let (resp_body, done_rx) = tee_body::tee_to_client(inner, prefix_cap, drain);
 
     let response = ResponseFacts {
         status,
