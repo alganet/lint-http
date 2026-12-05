@@ -11918,7 +11918,7 @@ sources:
     - file: lint-http-rules/src/violations/date.rs
       line: 55
     - file: lint-http/src/proxy/mod.rs
-      line: 105
+      line: 106
   - label: date_and_time_headers_consistent (2)
     section: § 8.8.2.1
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
@@ -19011,7 +19011,7 @@ sources:
     - file: lint-http/src/proxy/exchange.rs
       line: 1086
     - file: lint-http/src/proxy/mod.rs
-      line: 651
+      line: 652
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 8.2.3
     snippet: If there are multiple Cookie header fields after decompression, these MUST be concatenated into a single octet string using the two-octet delimiter of 0x3b, 0x20 (the ASCII string "; ") before being passed into a non-HTTP/2 context, such as an HTTP/1.1 connection, or a generic HTTP server application.
@@ -21391,3 +21391,18 @@ sources:
       line: 214
     - file: lint-http-rules/src/violations/deprecation.rs
       line: 125
+- label: RFC 9846
+  url: https://www.rfc-editor.org/rfc/rfc9846.html
+  fragments:
+  - label: lint-http/src/proxy/orderly_close.rs
+    section: § 6.1
+    snippet: Each party MUST send a "close_notify" alert before closing its write side of the connection, unless it has already sent some error alert.
+    cited_by:
+    - file: lint-http/src/proxy/orderly_close.rs
+      line: 29
+  - label: lint-http/src/proxy/orderly_close.rs (2)
+    section: § 6.1
+    snippet: If a transport-level close is received prior to a "close_notify", the receiver cannot know that all the data that was sent has been received.
+    cited_by:
+    - file: lint-http/src/proxy/orderly_close.rs
+      line: 30

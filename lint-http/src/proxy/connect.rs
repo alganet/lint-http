@@ -322,6 +322,10 @@ async fn serve_tunnel<S>(
     // MITM leg was the one connection driver that outlived a graceful shutdown
     // until its client went away on its own.
     let builder = super::client_side_builder();
+    // hyper drops the stream unshut when the connection ends in an error, a
+    // body cut short upstream among them; the wrapper finishes the shutdown,
+    // so an intercepted client is sent its `close_notify` whatever the end.
+    let stream = super::orderly_close::OrderlyClose::new(stream);
     let stream = super::written_head::HeadTap::new(stream, heads, interim);
     let conn = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     tokio::pin!(conn);

@@ -15,6 +15,7 @@ mod http2;
 mod http3;
 mod http3_body;
 mod interim;
+mod orderly_close;
 mod pipeline;
 mod stream;
 mod tee_body;

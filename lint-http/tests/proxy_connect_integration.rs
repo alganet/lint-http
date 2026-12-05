@@ -906,3 +906,84 @@ async fn with_interception_off_an_https_tunnel_is_relayed_opaque() -> anyhow::Re
     let _ = handle.await;
     Ok(())
 }
+
+/// An origin that ends a TLS connection in order part-way through a body --
+/// `close_notify`, then the close -- has the intercepted client's connection
+/// end in order too, after every octet it sent.
+///
+/// The client reads the declared length against what arrived to know the body
+/// is short; how the connection ended says whether what arrived can be
+/// trusted. A TLS client meeting a close with no `close_notify` is told the
+/// stream may have been truncated by somebody else, and apt, told so, drops
+/// what it had not yet written to its partial file and fetches the package
+/// whole. The intercepted leg used to end that way whenever its upstream body
+/// failed: the connection was dropped with the alert unsent.
+// cite(RFC 9846 § 6.1): "Each party MUST send a "close_notify" alert before closing its write side of the connection, unless it has already sent some error alert."
+// cite(RFC 9846 § 6.1): "If a transport-level close is received prior to a "close_notify", the receiver cannot know that all the data that was sent has been received."
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_orderly_close_mid_body_reaches_the_intercepted_client_in_order() -> anyhow::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mut temp = TempFiles::new();
+    let (mut tls, origin_ca) = common::localhost_tls(&mut temp).await?;
+    tls.alpn_protocols = vec![b"http/1.1".to_vec()];
+    let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(tls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((sock, _)) = listener.accept().await {
+            let acceptor = acceptor.clone();
+            tokio::spawn(async move {
+                let Ok(mut stream) = acceptor.accept(sock).await else {
+                    return;
+                };
+                let mut head = Vec::new();
+                let mut buf = [0u8; 4096];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut buf).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => head.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let mut cut = b"HTTP/1.1 200 OK\r\nContent-Length: 2000\r\n\r\n".to_vec();
+                cut.extend(std::iter::repeat_n(b'x', 1000));
+                let _ = stream.write_all(&cut).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
+    let cert_path = common::ca_cert_path(&cfg);
+    let (handle, proxy, _cap) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let mut tls = intercepted_tunnel(proxy, port, &cert_path, &[b"http/1.1"]).await?;
+    tls.write_all(format!("GET /cut HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n").as_bytes())
+        .await?;
+    let mut got = Vec::new();
+    let mut tmp = [0u8; 4096];
+    let ended = timeout(Duration::from_secs(5), async {
+        loop {
+            match tls.read(&mut tmp).await {
+                Ok(0) => return Ok(()),
+                Ok(n) => got.extend_from_slice(&tmp[..n]),
+                Err(e) => return Err(e),
+            }
+        }
+    })
+    .await?;
+    let body = got
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .map(|i| got.len() - i - 4);
+    assert_eq!(body, Some(1000), "{}", String::from_utf8_lossy(&got));
+    assert!(
+        ended.is_ok(),
+        "the origin closed in order, and the client was told {ended:?}"
+    );
+
+    handle.abort();
+    let _ = handle.await;
+    Ok(())
+}
