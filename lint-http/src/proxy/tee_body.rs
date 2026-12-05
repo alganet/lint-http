@@ -114,6 +114,8 @@ pub(super) struct TeeBody {
     total: u64,
     trailers: Option<HeaderMap>,
     done: Option<oneshot::Sender<CapturedBody>>,
+    /// The inner body's failure, held for one poll; see `poll_frame`.
+    failed: Option<BoxError>,
 }
 
 impl TeeBody {
@@ -129,6 +131,7 @@ impl TeeBody {
             total: 0,
             trailers: None,
             done: Some(done),
+            failed: None,
         }
     }
 
@@ -171,6 +174,9 @@ impl Body for TeeBody {
         // `InnerBody` (a `BoxBody`) is `Unpin`, so `TeeBody` is `Unpin` and the
         // inner body can be polled without structural pinning.
         let this = self.get_mut();
+        if let Some(e) = this.failed.take() {
+            return Poll::Ready(Some(Err(e)));
+        }
         match Pin::new(&mut this.inner).poll_frame(cx) {
             Poll::Ready(Some(Ok(frame))) => {
                 if let Some(data) = frame.data_ref() {
@@ -187,10 +193,25 @@ impl Body for TeeBody {
             }
             // The stream failed part-way. Whatever `total` holds is the octets
             // that arrived before it did, and the body's real length is unknown.
+            //
+            // **The failure waits one poll, so the octets before it are sent.**
+            // hyper's HTTP/1.1 connection queues each frame and writes the queue
+            // when its loop next flushes; a body that fails in the same pass as
+            // its last frames ends that pass with an error, the flush is skipped,
+            // and the connection closes with the queue unwritten. A client then
+            // holds fewer octets than the origin sent and this record says
+            // arrived: apt resuming a cut download from 32 kB of 40, or, inside
+            // a TLS tunnel, throwing its partial away and fetching it whole.
+            // Answering `Pending` once, having woken itself, lets the loop flush
+            // what it queued; the next poll hands it the failure, and the cut.
+            // One flush is what the socket takes at once: a client too slow to
+            // take it can still lose the tail of a body cut under it.
             Poll::Ready(Some(Err(e))) => {
                 let malformed = malformed_framing(&*e);
                 this.finalize(false, malformed);
-                Poll::Ready(Some(Err(e)))
+                this.failed = Some(e);
+                cx.waker().wake_by_ref();
+                Poll::Pending
             }
             // End of stream: every octet the body had has been counted, and this
             // is the only exit that can say so.
@@ -203,7 +224,7 @@ impl Body for TeeBody {
     }
 
     fn is_end_stream(&self) -> bool {
-        self.inner.is_end_stream()
+        self.failed.is_none() && self.inner.is_end_stream()
     }
 
     fn size_hint(&self) -> SizeHint {
