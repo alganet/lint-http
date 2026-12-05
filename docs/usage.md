@@ -68,7 +68,9 @@ own reply)`** marks a transaction lint-http answered itself, such as the `200` t
 a `CONNECT`. **`(induced by this proxy)`** marks a finding that exists only
 because the traffic went through a proxy, such as a `Proxy-Connection` header a
 client sends to proxies alone; it is still a finding about what the client did,
-and the label says why a capture taken without a proxy would not show it.
+and the label says why a capture taken without a proxy would not show it. A
+grouped report prints it on the defect's heading, since every finding of the
+entry carries it.
 **`(this proxy answered the client 502: …)`** follows an origin's status the
 client never got, with the reason the proxy refused to relay it; the findings
 below it are about the origin's message.

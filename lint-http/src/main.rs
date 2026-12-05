@@ -2079,20 +2079,7 @@ fn render_violation(v: &lint::Violation, opts: RenderOpts, out: &mut String) {
     let name = opts.styles.paint(opts.styles.name(), violation_name(v));
     let severity = render_severity(v.severity, opts);
     let cites = rendered_cites(v, opts);
-    // Beside the name, because it qualifies *which finding this is* rather than
-    // what it says: the message is about a header the client wrote, and it is
-    // true, and it would not be on the wire if this proxy were not. A reader
-    // about to go hunting for the bug should be told before they read the
-    // sentence, not after.
-    let induced = if v.proxy_induced {
-        format!(
-            " {}",
-            opts.styles
-                .paint(opts.styles.dim(), "(induced by this proxy)")
-        )
-    } else {
-        String::new()
-    };
+    let induced = induced_label(v, opts);
 
     if opts.wrap.is_none() && opts.detail != Detail::Full {
         out.push_str(&format!("  {severity} {name}{induced}  {}", v.message));
@@ -2121,6 +2108,27 @@ fn render_violation(v: &lint::Violation, opts: RenderOpts, out: &mut String) {
         }
     }
 }
+
+/// What to print beside a finding's name when this proxy's presence produced
+/// what it reports, or nothing.
+///
+/// Beside the name, because it qualifies *which finding this is* rather than
+/// what it says: the message is about a header the client wrote, and it is
+/// true, and it would not be on the wire if this proxy were not. A reader
+/// about to go hunting for the bug should be told before they read the
+/// sentence, not after — and told it in a grouped report too, which is the
+/// shape most closing reports take, since the mark is the entry's and every
+/// finding in a group shares it.
+fn induced_label(v: &lint::Violation, opts: RenderOpts) -> String {
+    if v.proxy_induced {
+        format!(" {}", opts.styles.paint(opts.styles.dim(), INDUCED))
+    } else {
+        String::new()
+    }
+}
+
+/// The label [`induced_label`] paints.
+const INDUCED: &str = "(induced by this proxy)";
 
 /// One record's findings, as the text report prints them.
 ///
@@ -2322,14 +2330,20 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
             // than wrapped: the whole promise of this tier is that a defect
             // takes exactly one row.
             let title = violation_title(v);
-            // Measured on the plain count, never the painted one: an escape
-            // sequence takes no columns on screen and would otherwise elide
-            // the title by the width of its own colour.
+            let induced = induced_label(v, opts);
+            // Measured on the plain count and label, never the painted ones:
+            // an escape sequence takes no columns on screen and would
+            // otherwise elide the title by the width of its own colour.
+            let label = if v.proxy_induced {
+                INDUCED.len() + 1
+            } else {
+                0
+            };
             let room = opts.wrap.map_or(title.chars().count(), |w| {
-                w.saturating_sub(10 + group.count.to_string().len())
+                w.saturating_sub(10 + group.count.to_string().len() + label)
             });
             out.push_str(&format!(
-                "{severity} {count}  {}\n",
+                "{severity} {count}  {}{induced}\n",
                 elide_middle(&title, room)
             ));
             continue;
@@ -2339,7 +2353,8 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
             out.push('\n');
         }
         let name = opts.styles.paint(opts.styles.name(), violation_name(v));
-        out.push_str(&format!("{severity} {name}  {count}\n"));
+        let induced = induced_label(v, opts);
+        out.push_str(&format!("{severity} {name}{induced}  {count}\n"));
         push_wrapped(&mut out, &v.message, 6, opts);
         if group.others > 0 {
             let what = if quotes_name_the_resource(v) {
@@ -5239,6 +5254,48 @@ enabled = false
             group_findings(&one_entry_on("conditional_validator_missing", &weak), opts).len(),
             2
         );
+        Ok(())
+    }
+
+    /// **A finding this proxy induced says so in every shape a report takes.**
+    /// The mark is the entry's, so every finding in a group carries it, and
+    /// the grouped report — the shape a closing report takes whenever a defect
+    /// recurs — names it on the heading, as a transaction's block does beside
+    /// the name. Without it a client's `Proxy-Connection`, sent only because
+    /// the session put a proxy in its path, reads as a defect to go and find.
+    #[test]
+    fn a_finding_this_proxy_induced_says_so_in_every_shape() -> anyhow::Result<()> {
+        let said = "Request carries a Proxy-Connection header field: 'Keep-Alive'";
+        let mut blocks = one_entry_on("proxy_connection_obsolete", &[said, said]);
+        for block in &mut blocks {
+            if let FindingsBlock::HttpTransaction(f) = block {
+                f.violations.iter_mut().for_each(|v| v.proxy_induced = true);
+            }
+        }
+        for (group, detail) in [
+            (Grouping::Never, Detail::Normal),
+            (Grouping::Never, Detail::Full),
+            (Grouping::Always, Detail::Normal),
+            (Grouping::Always, Detail::Full),
+            (Grouping::Always, Detail::Brief),
+        ] {
+            let opts = RenderOpts {
+                group,
+                detail,
+                ..RenderOpts::plain()
+            };
+            let out = render_findings(&blocks, opts)?;
+            assert!(
+                out.contains("(induced by this proxy)"),
+                "{group:?} {detail:?}: {out}"
+            );
+        }
+        let plain = one_entry_on("proxy_connection_obsolete", &[said, said]);
+        let opts = RenderOpts {
+            group: Grouping::Always,
+            ..RenderOpts::plain()
+        };
+        assert!(!render_findings(&plain, opts)?.contains("induced"));
         Ok(())
     }
 
