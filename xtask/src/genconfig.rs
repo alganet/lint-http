@@ -270,6 +270,7 @@ mod tests {
             spec: &[],
             induced: lint_http_rules::violations::Induced::No,
             unreachable: None,
+            quotes_name_the_resource: false,
             strength: Strength::Unstated,
             departure: None,
         };

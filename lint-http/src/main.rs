@@ -1778,7 +1778,14 @@ impl RenderOpts {
     fn collapse_key(&self, v: &lint::Violation) -> String {
         match self.detail {
             Detail::Brief => violation_title(v),
-            Detail::Normal => digits_masked(&v.message),
+            Detail::Normal => {
+                let masked = digits_masked(&v.message);
+                if quotes_name_the_resource(v) {
+                    quotes_masked(&masked)
+                } else {
+                    masked
+                }
+            }
             Detail::Full => format!("{}\n{}", v.rule, v.message),
         }
     }
@@ -1793,7 +1800,9 @@ impl RenderOpts {
 /// one origin omitting `Content-Type` was one group per body size, 528 of them
 /// for one `cargo fetch`, and the grouped report repeated the defect it exists
 /// to count once. A word or a quoted token that differs still keeps two groups
-/// apart: those are different values, not the same value read at another time.
+/// apart: those are different values, not the same value read at another time
+/// — except for an entry whose quoted value names the resource rather than the
+/// defect, which [`quotes_masked`] folds as well.
 fn digits_masked(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_run = false;
@@ -1808,6 +1817,34 @@ fn digits_masked(text: &str) -> String {
             in_run = false;
         }
     }
+    out
+}
+
+/// Whether the catalogue says this finding's quoted values name the resource
+/// it was met on rather than its defect
+/// ([`ViolationDef::quotes_name_the_resource`](violations::ViolationDef::quotes_name_the_resource)).
+fn quotes_name_the_resource(v: &lint::Violation) -> bool {
+    violations::by_id(&v.violation).is_some_and(|def| def.quotes_name_the_resource)
+}
+
+/// `text` with each double-quoted value written `"…"`: the rest of the
+/// grouping key for an entry whose quoted value names a resource.
+///
+/// An entity-tag is quoted on the wire, so the quotes are where the value
+/// starts and stops; `W/` before one stays, which keeps a weak tag's row
+/// apart from a strong one's. An unbalanced quote leaves the rest as written.
+fn quotes_masked(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('"') {
+        let Some(close) = rest[open + 1..].find('"') else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        out.push_str("\"…\"");
+        rest = &rest[open + 1 + close + 1..];
+    }
+    out.push_str(rest);
     out
 }
 
@@ -2305,8 +2342,13 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
         out.push_str(&format!("{severity} {name}  {count}\n"));
         push_wrapped(&mut out, &v.message, 6, opts);
         if group.others > 0 {
+            let what = if quotes_name_the_resource(v) {
+                "resources or numbers"
+            } else {
+                "numbers"
+            };
             let note = format!(
-                "{} of these {} name other numbers; the first is shown",
+                "{} of these {} name other {what}; the first is shown",
                 group.others, group.count
             );
             out.push_str(&format!(
@@ -5159,6 +5201,44 @@ enabled = false
         // Identical messages need no note.
         let same = one_entry_on("content_type_missing", &["on 'a1'", "on 'a1'"]);
         assert!(!render_findings(&same, opts)?.contains("name other numbers"));
+        Ok(())
+    }
+
+    /// An entry whose quoted value names the resource folds findings that
+    /// differ only there: a client revalidating from its own cache names each
+    /// page's tag, and the defect is one. An entry whose quoted value is the
+    /// defect keeps them apart, and a weak tag stays apart from a strong one.
+    #[test]
+    fn a_quoted_value_naming_the_resource_does_not_split_a_group() -> anyhow::Result<()> {
+        let said = |tag: &str| {
+            format!("If-None-Match: {tag} conditions on a validator, and no previous response for this resource was recorded")
+        };
+        let messages = [said("\"ba32\""), said("\"0118\""), said("\"c9ae\"")];
+        let opts = RenderOpts {
+            group: Grouping::Always,
+            ..RenderOpts::plain()
+        };
+        let as_strs: Vec<&str> = messages.iter().map(String::as_str).collect();
+        let marked = one_entry_on("conditional_validator_missing", &as_strs);
+        let groups = group_findings(&marked, opts);
+        assert_eq!(groups.len(), 1);
+        assert_eq!((groups[0].count, groups[0].others), (3, 2));
+        let out = render_findings(&marked, opts)?;
+        assert!(out.contains("\"ba32\""), "{out}");
+        assert!(
+            out.contains("2 of these 3 name other resources or numbers; the first is shown"),
+            "{out}"
+        );
+        assert_eq!(
+            group_findings(&one_entry_on("p3p_obsolete", &as_strs), opts).len(),
+            3
+        );
+        let weak = [said("\"ba32\""), said("W/\"ba32\"")];
+        let weak: Vec<&str> = weak.iter().map(String::as_str).collect();
+        assert_eq!(
+            group_findings(&one_entry_on("conditional_validator_missing", &weak), opts).len(),
+            2
+        );
         Ok(())
     }
 

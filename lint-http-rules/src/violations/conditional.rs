@@ -221,6 +221,7 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[],
+        quotes_name_the_resource: true,
     }
     /// A precondition naming a validator other than the most recent one this
     /// exchange saw for the resource.
@@ -248,6 +249,7 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[],
+        quotes_name_the_resource: true,
     }
 
     /// A repeated request for a resource whose stored response carried a
@@ -291,6 +293,7 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[],
+        quotes_name_the_resource: true,
     }
 
     /// A precondition sent for a stored response that had not expired: the

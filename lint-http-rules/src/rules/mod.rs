@@ -3651,6 +3651,7 @@ enabled = "true"
         }],
         induced: crate::violations::Induced::No,
         unreachable: None,
+        quotes_name_the_resource: false,
         strength: crate::lint::Strength::Unstated,
         departure: None,
     };
@@ -3665,6 +3666,7 @@ enabled = "true"
         spec: &[],
         induced: crate::violations::Induced::No,
         unreachable: None,
+        quotes_name_the_resource: false,
         strength: crate::lint::Strength::Unstated,
         departure: None,
     };
@@ -3947,6 +3949,7 @@ enabled = "true"
             spec: &[],
             induced: crate::violations::Induced::No,
             unreachable: None,
+            quotes_name_the_resource: false,
             strength: crate::lint::Strength::Unstated,
             departure: None,
         };

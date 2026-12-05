@@ -293,7 +293,7 @@ pub struct ViolationDef {
     /// [`specifications()`](crate::rules::RuleMeta::specifications).
     pub spec: &'static [SpecRef],
     /// Whether the instrument produced what this reports. Defaults to
-    /// [`Induced::No`], one of the four keys in this struct an entry may
+    /// [`Induced::No`], one of the five keys in this struct an entry may
     /// omit: an entry that says nothing is describing traffic, which is what
     /// all but one of them do.
     pub induced: Induced,
@@ -361,6 +361,21 @@ pub struct ViolationDef {
     /// explanation available for an entry that has never fired, and the whole
     /// value of the marker is that it is rare enough to be read.
     pub unreachable: Option<&'static str>,
+    /// Whether a double-quoted value in this entry's messages names the
+    /// resource the finding is about rather than the defect — an entity-tag
+    /// the client conditioned on or was offered. Defaults to `false`.
+    ///
+    /// **It decides what a grouped report folds.** The report keys a group on
+    /// the message with its digits masked, so one defect met on fifty bodies
+    /// of fifty lengths is one row. A quoted value keeps two rows apart, and
+    /// for most entries rightly: a cookie value with a forbidden octet, a P3P
+    /// policy, a malformed tag are each the defect, and two of them are two
+    /// things to fix. For an entry marked here the quoted value is which
+    /// resource the same defect was met on, so a package manager revalidating
+    /// three hundred packages from its own cache was three hundred rows of one
+    /// sentence, each naming its own tag. Marked, they are one row, the first
+    /// message shown and the rest counted.
+    pub quotes_name_the_resource: bool,
 }
 
 /// Define a subject's defects, and register every one of them.
@@ -436,6 +451,12 @@ macro_rules! defects {
     (@unreachable $value:expr) => {
         ::core::option::Option::Some($value)
     };
+    (@quotes) => {
+        false
+    };
+    (@quotes $value:expr) => {
+        $value
+    };
     ($(
         $(#[$attr:meta])*
         $name:ident = {
@@ -448,6 +469,7 @@ macro_rules! defects {
             $(departure: $departure:expr,)?
             $(induced: $induced:expr,)?
             $(unreachable: $unreachable:expr,)?
+            $(quotes_name_the_resource: $quotes:expr,)?
         }
     )*) => {$(
         $(#[$attr])*
@@ -461,6 +483,7 @@ macro_rules! defects {
             strength: $crate::violations::defects!(@strength $($strength)?),
             departure: $crate::violations::defects!(@departure $($departure)?),
             unreachable: $crate::violations::defects!(@unreachable $($unreachable)?),
+            quotes_name_the_resource: $crate::violations::defects!(@quotes $($quotes)?),
         };
 
         const _: () = {
