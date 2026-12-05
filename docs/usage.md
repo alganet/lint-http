@@ -85,7 +85,8 @@ counting how many of the rest name other numbers. So are the entity-tags of a
 few entries whose quoted value says which resource the finding was met on
 rather than what is wrong, such as `conditional_validator_missing`: a package
 manager revalidating every package from its own cache is one entry, not one
-per package. `-v` keys on the whole message, numbers and tags included, and
+per package. So is the cookie a cookie finding closes by naming: one
+defective `Domain` on every cookie a server sets is one entry. `-v` keys on the whole message, numbers and tags included, and
 `--no-group` prints every finding as written.
 
 A closing report (`lint-captures`, and the report a session prints when it

@@ -399,6 +399,21 @@ pub fn about_cookie(name: &str, sentence: impl std::fmt::Display) -> String {
     }
 }
 
+/// `message` without the closing clause [`about_cookie`] names its cookie in,
+/// or `message` whole when it names none.
+///
+/// A grouped report keys on what a finding says, and the cookie is *where* it
+/// was met, not what is wrong: one `Domain=.example.com` on every cookie a
+/// server sets is one defect, and keyed with the name it was a group per
+/// cookie. The clause is this module's own spelling, so the key that reads
+/// past it reads it here.
+pub fn without_cookie_named(message: &str) -> &str {
+    message
+        .strip_suffix("')")
+        .and_then(|rest| rest.rfind(" (cookie '").map(|at| &message[..at]))
+        .unwrap_or(message)
+}
+
 /// Split one `Set-Cookie` field line into its cookie-pair and its attributes.
 ///
 /// The parser below and the rule that reports attribute defects were each
@@ -1550,6 +1565,21 @@ fn parse_hms(token: &[u8]) -> Option<(u64, u64, u64)> {
 
 #[cfg(test)]
 mod tests {
+    /// The clause [`about_cookie`] writes is what [`without_cookie_named`]
+    /// reads past, and nothing else is: a sentence naming no cookie, or one
+    /// quoting a value that merely looks like the clause mid-sentence, stays
+    /// whole.
+    #[test]
+    fn the_cookie_clause_is_read_past_as_about_cookie_writes_it() {
+        let said = "Set-Cookie Domain '.example.com' starts with a '.'";
+        assert_eq!(without_cookie_named(&about_cookie("sid", said)), said);
+        assert_eq!(without_cookie_named(&about_cookie("a'b", said)), said);
+        assert_eq!(without_cookie_named(&about_cookie("", said)), said);
+        assert_eq!(without_cookie_named(said), said);
+        let inner = "value '(cookie 'x')' is odd, and more";
+        assert_eq!(without_cookie_named(inner), inner);
+    }
+
     /// The three of the four request-target forms that carry no host leave it
     /// to `Host`; a test whose target is absolute-form needs no field.
     fn no_headers() -> hyper::HeaderMap {

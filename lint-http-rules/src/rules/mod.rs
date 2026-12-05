@@ -2645,7 +2645,7 @@ enabled = "true"
         // this document's names for them. What it exports besides those
         // splitters is a predicate, a lookup, a sentence, or one whole cookie
         // assembled out of a walk that has already happened.
-        const NOT_A_MEMBER_WALK: [&str; 42] = [
+        const NOT_A_MEMBER_WALK: [&str; 43] = [
             "quoting_is_balanced",
             // Whether one attribute's value is longer than the parser keeps.
             "attribute_value_too_long",
@@ -2663,6 +2663,9 @@ enabled = "true"
             // The same pair as a user agent stores it.
             "stored_pair",
             "about_cookie",
+            // That sentence without its cookie, for a key that groups by what
+            // a finding says.
+            "without_cookie_named",
             // The same, for a cookie a `Cookie` pair sent, which may have no name.
             "sent_cookie",
             "parse_set_cookie",

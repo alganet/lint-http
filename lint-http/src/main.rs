@@ -1779,7 +1779,7 @@ impl RenderOpts {
         match self.detail {
             Detail::Brief => violation_title(v),
             Detail::Normal => {
-                let masked = digits_masked(&v.message);
+                let masked = digits_masked(cookie_unnamed(&v.message));
                 if quotes_name_the_resource(v) {
                     quotes_masked(&masked)
                 } else {
@@ -1823,6 +1823,12 @@ fn digits_masked(text: &str) -> String {
 /// Whether the catalogue says this finding's quoted values name the resource
 /// it was met on rather than its defect
 /// ([`ViolationDef::quotes_name_the_resource`](violations::ViolationDef::quotes_name_the_resource)).
+/// The message without the cookie it closes by naming: one defect met on
+/// several cookies is one group, the first message shown and the rest counted.
+fn cookie_unnamed(message: &str) -> &str {
+    lint_http::helpers::cookie::without_cookie_named(message)
+}
+
 fn quotes_name_the_resource(v: &lint::Violation) -> bool {
     violations::by_id(&v.violation).is_some_and(|def| def.quotes_name_the_resource)
 }
@@ -2359,6 +2365,8 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
         if group.others > 0 {
             let what = if quotes_name_the_resource(v) {
                 "resources or numbers"
+            } else if cookie_unnamed(&v.message).len() < v.message.len() {
+                "cookies or numbers"
             } else {
                 "numbers"
             };
@@ -5296,6 +5304,45 @@ enabled = false
             ..RenderOpts::plain()
         };
         assert!(!render_findings(&plain, opts)?.contains("induced"));
+        Ok(())
+    }
+
+    /// **One defect met on several cookies is one group.** A cookie rule's
+    /// finding closes by naming the cookie, which says where the defect was
+    /// met and not what it is; the defective value itself stays in the key,
+    /// so two domains are still two groups.
+    #[test]
+    fn a_cookie_named_at_the_close_does_not_split_a_group() -> anyhow::Result<()> {
+        let said = |domain: &str, cookie: &str| {
+            format!("Set-Cookie Domain '{domain}' starts with a '.' (cookie '{cookie}')")
+        };
+        let messages = [
+            said(".a.example", "sid"),
+            said(".a.example", "uid"),
+            said(".a.example", "pref"),
+            said(".b.example", "sid"),
+        ];
+        let as_strs: Vec<&str> = messages.iter().map(String::as_str).collect();
+        let findings = one_entry_on("cookie_domain_leading_dot_obsolete", &as_strs);
+        let opts = RenderOpts {
+            group: Grouping::Always,
+            ..RenderOpts::plain()
+        };
+        let groups = group_findings(&findings, opts);
+        assert_eq!(groups.len(), 2);
+        assert_eq!((groups[0].count, groups[0].others), (3, 2));
+        let out = render_findings(&findings, opts)?;
+        assert!(out.contains("(cookie 'sid')"), "{out}");
+        assert!(
+            out.contains("2 of these 3 name other cookies or numbers; the first is shown"),
+            "{out}"
+        );
+        let verbose = RenderOpts {
+            group: Grouping::Always,
+            detail: Detail::Full,
+            ..RenderOpts::plain()
+        };
+        assert_eq!(group_findings(&findings, verbose).len(), 4);
         Ok(())
     }
 
