@@ -108,6 +108,10 @@ sha1 = "0.11"
 sha2 = "0.11"
 linkme = "0.3"
 parking_lot = "0.12"
+# The soft descriptor limit raised to the hard one (lint-http's descriptors.rs):
+# a proxy holds two for each connection it carries. A safe wrapper, so the
+# workspace keeps `unsafe_code` denied; only its `process` module is built.
+rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
 
 # TLS Support
 tokio-rustls = "0.26.4"

@@ -585,6 +585,9 @@ async fn load_and_prepare(
 /// Run the proxy until Ctrl-C / shutdown.
 async fn run_app(config_path: Option<&str>, captures: Option<&str>) -> anyhow::Result<()> {
     let (addr, capture_writer, cfg) = load_and_prepare(config_path, captures).await?;
+    // `proxy-start` spawns nothing, so the budget is taken before the first
+    // connection.
+    lint_http::descriptors::raise_soft_limit();
     // `run_proxy` wires Ctrl-C to a graceful shutdown.
     proxy::run_proxy(addr, capture_writer, cfg).await
 }
@@ -3419,6 +3422,9 @@ async fn spawn_driven(
     let mut child = command
         .spawn()
         .map_err(|e| anyhow::anyhow!("failed to run `{program}`: {e}"))?;
+    // As in `run`: the tool keeps the limit it inherited, and the proxy takes
+    // the budget it needs once the tool is started.
+    lint_http::descriptors::raise_soft_limit();
     let stderr = proxied_run::ChildStderr::drain(&mut child);
     let status = child.wait().await?;
     Ok((status, stderr))

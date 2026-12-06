@@ -551,6 +551,9 @@ async fn spawn_child(
         // the *child* failing rather than the proxy.
         anyhow::anyhow!("failed to run `{program}`: {e}")
     })?;
+    // The child has its limit, the one it inherited; the proxy now takes the
+    // budget it needs.
+    crate::descriptors::raise_soft_limit();
     let stderr = ChildStderr::drain(&mut child);
     let status = child.wait().await?;
     Ok((status, stderr))

@@ -67,6 +67,10 @@ http-body-util = { workspace = true }
 futures-util = { workspace = true }
 rustls-native-certs = { workspace = true }
 
+[target.'cfg(unix)'.dependencies]
+# The soft descriptor limit raised to the hard one; see src/descriptors.rs.
+rustix = { workspace = true }
+
 [dev-dependencies]
 # Test-only: the WebSocket relay tests compute their own `Sec-WebSocket-Accept`
 # to check the handshake the proxy produced. The proxy's own accept value is

@@ -79,7 +79,12 @@ upstream_extra_ca_certs = []       # extra CA PEM files to trust for origins
   single buffer. An over-limit handshake is rejected with `413`. HTTP/1.1,
   HTTP/2 and HTTP/3 bodies stream through and are not bounded by this.
 - **max_connections**: further connections wait for a slot rather than being
-  accepted unboundedly, so a burst cannot exhaust the process.
+  accepted unboundedly, so a burst cannot exhaust the process. Each connection
+  costs the proxy two open descriptors, the client's and the upstream one, so
+  on Unix it raises its soft limit on open descriptors to the hard limit
+  (`ulimit -Hn`). A command `run` or `use` starts keeps the limit it
+  inherited. Where the hard limit is lower than twice this setting, new
+  connections wait until a descriptor is free, as they do for a slot.
 - **shutdown_timeout_seconds**: on graceful shutdown, how long to wait for
   in-flight handlers before exiting anyway. The capture file is flushed and
   synced as part of shutdown, so the last records are never truncated.
