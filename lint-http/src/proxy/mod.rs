@@ -536,8 +536,89 @@ fn spawn_h3_pool_sweep(
 /// *before* accepting, so the count can never exceed `max_connections`, and
 /// each accepted connection holds an owned permit for its lifetime — which is
 /// what makes the semaphore double as the drain barrier.
-async fn accept_until_shutdown(
-    listener: tokio::net::TcpListener,
+/// Where the accept loop takes its connections from: the bound listener, or,
+/// in a test, one whose accept can be made to fail.
+pub(super) trait Listener {
+    fn next_connection(
+        &mut self,
+    ) -> impl Future<Output = std::io::Result<(tokio::net::TcpStream, SocketAddr)>> + Send;
+}
+
+impl Listener for tokio::net::TcpListener {
+    fn next_connection(
+        &mut self,
+    ) -> impl Future<Output = std::io::Result<(tokio::net::TcpStream, SocketAddr)>> + Send {
+        self.accept()
+    }
+}
+
+/// How long the accept loop waits after an accept refused for want of a
+/// resource -- a full descriptor table, memory -- before asking again: the
+/// shortage is the process's, so asking at once is refused the same way, and
+/// it passes only as connections already open close.
+const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
+
+/// A connection reset or aborted while it waited in the backlog: that one
+/// connection is gone, and the next is there to be accepted at once.
+fn is_connection_error(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        std::io::ErrorKind::ConnectionRefused
+            | std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::ConnectionReset
+    )
+}
+
+/// The next connection, or `None` once shutdown is asked.
+///
+/// **A failed accept is not the listener failing.** It is one connection that
+/// left before the kernel handed it over, or a moment the process had no
+/// descriptor to hold one in -- a proxy holds two per client, its own and the
+/// upstream's, so a client the origin alone could serve can run it out. Ending
+/// the loop on either stopped every later connection being accepted for the
+/// rest of the process, the open ones still served, the listener closed. The
+/// connections a shortage leaves queued are accepted as soon as it passes.
+async fn next_connection<L: Listener>(
+    listener: &mut L,
+    shutdown: &CancellationToken,
+) -> Option<(tokio::net::TcpStream, SocketAddr)> {
+    let mut refused: Option<(std::time::Instant, u64)> = None;
+    loop {
+        let accepted = tokio::select! {
+            _ = shutdown.cancelled() => return None,
+            accepted = listener.next_connection() => accepted,
+        };
+        match accepted {
+            Ok(connection) => {
+                if let Some((since, times)) = refused {
+                    warn!(
+                        refused = times,
+                        waited_ms = u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX),
+                        "accepting connections again"
+                    );
+                }
+                return Some(connection);
+            }
+            Err(e) if is_connection_error(&e) => {
+                info!(error = %e, "a connection ended before it was accepted");
+            }
+            Err(e) => {
+                let (_, times) = refused.get_or_insert_with(|| {
+                    warn!(error = %e, "cannot accept a connection; new connections wait until it can");
+                    (std::time::Instant::now(), 0)
+                });
+                *times += 1;
+                tokio::select! {
+                    _ = shutdown.cancelled() => return None,
+                    () = tokio::time::sleep(ACCEPT_PAUSE) => {}
+                }
+            }
+        }
+    }
+}
+
+async fn accept_until_shutdown<L: Listener>(
+    mut listener: L,
     shared: &Arc<Shared>,
     semaphore: &Arc<Semaphore>,
     shutdown: &CancellationToken,
@@ -553,12 +634,9 @@ async fn accept_until_shutdown(
             permit = semaphore.clone().acquire_owned() => permit?,
         };
 
-        let (stream, remote_addr) = tokio::select! {
-            _ = shutdown.cancelled() => {
-                drop(permit);
-                break;
-            }
-            accepted = listener.accept() => accepted?,
+        let Some((stream, remote_addr)) = next_connection(&mut listener, shutdown).await else {
+            drop(permit);
+            break;
         };
 
         if let Some(n) = remaining.as_mut() {
@@ -1112,6 +1190,94 @@ mod tests {
         task.abort();
         let _ = task.await;
 
+        Ok(())
+    }
+
+    /// A listener whose first accepts are refused as a full descriptor table
+    /// refuses them, and then hands over what was queued.
+    struct ShortOfDescriptors {
+        inner: tokio::net::TcpListener,
+        refusals: usize,
+    }
+
+    impl Listener for ShortOfDescriptors {
+        fn next_connection(
+            &mut self,
+        ) -> impl Future<Output = std::io::Result<(tokio::net::TcpStream, SocketAddr)>> + Send
+        {
+            let refuse = self.refusals > 0;
+            self.refusals = self.refusals.saturating_sub(1);
+            let inner = &self.inner;
+            async move {
+                if refuse {
+                    // EMFILE, as accept(2) reports it on Linux and the BSDs.
+                    Err(std::io::Error::from_raw_os_error(24))
+                } else {
+                    inner.accept().await
+                }
+            }
+        }
+    }
+
+    /// An accept refused for want of a descriptor ended the accept loop, and
+    /// every later connection was refused while the open ones were still
+    /// served. The connection waiting through the shortage is accepted once
+    /// it passes, and answered.
+    #[tokio::test]
+    async fn a_connection_waiting_through_a_descriptor_shortage_is_served() -> anyhow::Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let origin = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let origin_addr = origin.local_addr()?;
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = origin.accept().await {
+                super::test_support::read_request_head(&mut sock).await;
+                let _ = sock
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                    .await;
+            }
+        });
+
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) = make_shared_with_cfg(
+            StdArc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await?;
+        let inner = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let proxy = inner.local_addr()?;
+        let semaphore = StdArc::new(Semaphore::new(4));
+        let shutdown = CancellationToken::new();
+        let task = {
+            let (shared, semaphore, shutdown) =
+                (shared.clone(), semaphore.clone(), shutdown.clone());
+            tokio::spawn(async move {
+                let listener = ShortOfDescriptors { inner, refusals: 2 };
+                accept_until_shutdown(listener, &shared, &semaphore, &shutdown, Some(1)).await
+            })
+        };
+
+        let mut client = tokio::net::TcpStream::connect(proxy).await?;
+        client
+            .write_all(
+                format!(
+                    "GET http://{origin_addr}/ HTTP/1.1\r\nHost: {origin_addr}\r\nConnection: close\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await?;
+        let mut answer = Vec::new();
+        let read =
+            tokio::time::timeout(Duration::from_secs(5), client.read_to_end(&mut answer)).await;
+        let answer = String::from_utf8_lossy(&answer);
+        assert!(
+            matches!(read, Ok(Ok(_))) && answer.starts_with("HTTP/1.1 200"),
+            "the queued connection was not answered: {read:?} {answer:?}"
+        );
+        assert!(tokio::time::timeout(Duration::from_secs(5), task)
+            .await??
+            .is_ok());
         Ok(())
     }
 
